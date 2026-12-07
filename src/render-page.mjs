@@ -15,6 +15,28 @@ function cardRow(cards, firstIndex, total) {
   return `<div class="card-row">${links.join('\n')}</div>`;
 }
 
+function overviewCard(card, index) {
+  const words = `<span class="card-title">${text(card.title)}</span>
+        <span class="card-description">${text(card.description)}</span>`;
+  if (card.status === 'missing') {
+    return `<div class="card missing">${words}</div>`;
+  }
+  const number = index + 1;
+  const range = card.startLine === card.endLine ? `line ${card.startLine}` : `lines ${card.startLine}–${card.endLine}`;
+  return `<a class="card" id="card-${number}" href="#panel-${number}">
+        ${words}
+        <span class="file">${text(card.file)} · ${range}</span>
+      </a>`;
+}
+
+function partFlow(cards) {
+  const rows = [];
+  for (let i = 0; i < cards.length; i += 3) {
+    rows.push(cardRow(cards.slice(i, i + 3), i, cards.length));
+  }
+  return `<div class="flow">${rows.join('\n')}</div>`;
+}
+
 function panel(card, index) {
   const number = index + 1;
   const rows = card.lines.map((line, offset) =>
@@ -32,15 +54,21 @@ function panel(card, index) {
 }
 
 export async function renderPage({ project, part }) {
-  const [css, font, license] = await Promise.all([
+  const [css, font, license, overviewCss] = await Promise.all([
     readFile(new URL('./diagram.css', import.meta.url), 'utf8'),
     readFile(new URL('../docs/fonts/Outfit.woff2', import.meta.url), 'base64'),
     readFile(new URL('../docs/fonts/Outfit-OFL.txt', import.meta.url), 'utf8'),
+    part.overview ? readFile(new URL('./overview.css', import.meta.url), 'utf8') : '',
   ]);
-  const rows = [];
-  for (let i = 0; i < part.cards.length; i += 3) {
-    rows.push(cardRow(part.cards.slice(i, i + 3), i, part.cards.length));
+  let hint = 'Select a card to see the file and its lines.';
+  let cards;
+  if (part.overview) {
+    cards = `<div class="flow overview">${part.cards.map(overviewCard).join('\n')}</div>`;
+    hint = part.cards.some(card => card.status === 'found') ? 'Select a card with a file to see its lines.' : '';
+  } else {
+    cards = partFlow(part.cards);
   }
+  const panels = part.cards.flatMap((card, index) => card.status === 'missing' ? [] : [panel(card, index)]);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -53,17 +81,17 @@ export async function renderPage({ project, part }) {
       src: url(data:font/woff2;base64,${font}) format('woff2');
       font-weight: 100 900;
     }
-    ${css}
+    ${css}${overviewCss}
   </style>
 </head>
 <body>
   <header><h1>${text(project)} <span>— how it works inside</span></h1></header>
   <main>
     <h2>${text(part.name)}</h2>
-    <p class="hint">Select a card to see the file and its lines.</p>
-    <div class="flow">${rows.join('\n')}</div>
+    ${hint ? `<p class="hint">${hint}</p>` : ''}
+    ${cards}
   </main>
-  ${part.cards.map(panel).join('\n')}
+  ${panels.join('\n')}
   <template id="outfit-license"><pre>${text(license)}</pre></template>
 </body>
 </html>

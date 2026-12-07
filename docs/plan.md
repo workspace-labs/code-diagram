@@ -35,7 +35,8 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 - **Covers:** M1, M3
 - **How we know it works:** Ask for a code diagram in an empty folder: the agent says there is no code to read and draws nothing. Ask in the SmartRoute copy: the agent asks where to save the diagram, then shows only the first page, "What this project has": one card for each part SmartRoute really has, a faded card for each part it does not have. Nothing more is drawn until the owner says yes; when the owner points at a wrong part, the agent reads again and shows the first page again.
   - Changed 2026-12-07: asks in the clinic → asks in the SmartRoute copy, because the clinic is removed.
-- **Status:** not started
+- **Built:** The first page lists the five parts in order. Found parts open their source lines. Missing parts have a faded card with no link. The agent asks where to save the page, shows it and waits for approval. The empty-folder trial produced no file. All five parts in the throwaway copy had source evidence.
+- **Status:** ✅ checked 2026-12-07
 
 ### Step 5: Every part on its own page
 - **Covers:** M4, DESIGN.md: Pieces

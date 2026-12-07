@@ -1,10 +1,12 @@
 # Code Diagram
 
-Code Diagram draws how one part of a project works. Open its HTML file and select a card to see a plain explanation, the source file and the numbered lines behind it. The diagram works offline and carries its own font.
+Code Diagram shows an owner which parts a built project has. On the first page, “What this project has”, select a found part to read a plain explanation and the numbered lines behind it. A faded card means the project has no such part. The diagram works offline and carries its own font.
+
+The [agent instructions](skills/code-diagram/SKILL.md) start with an empty-folder check. For a project with code, the agent asks where to save the diagram, shows the first page and waits for the owner's yes. If a part looks wrong, the agent reads the code again and draws a corrected first page.
 
 ## Draw a page
 
-From this repository, use Node.js 20 or later. Write the ordered cards in the [card list format](docs/card-list.md), then run the drawing tool with the project folder, the list and a new output filename.
+From this repository, use Node.js 20 or later. Write a [first-page list or a single-part list](docs/card-list.md), then run the drawing tool with the project folder, the list and a new output filename.
 
 ```sh
 node src/draw.mjs "/path/to/project" "/path/to/cards.json" "/path/to/diagram.html"

@@ -204,8 +204,9 @@ export async function createRedactor(projectFolder, list) {
     } else if (looksLikeEnvironmentSecret(value)) remember(value);
   });
   const fields = [list?.project, list?.part?.name];
-  if (Array.isArray(list?.part?.cards)) {
-    for (const card of list.part.cards) {
+  for (const cards of [list?.part?.cards, list?.overview?.cards]) {
+    if (!Array.isArray(cards)) continue;
+    for (const card of cards) {
       fields.push(card?.title, card?.description);
       if (typeof card?.file === 'string') learnKeyShapes(card.file);
     }
@@ -241,9 +242,12 @@ export async function createRedactor(projectFolder, list) {
     // A cropped range can start in the middle of a tag or a string. Use the
     // full-file context whenever the reader already supplied it.
     for (const card of part.cards) {
+      if (part.overview && card.status === 'missing') continue;
       if (!observedFiles.has(card.file)) learn(card.lines.join('\n'), card.file);
     }
     const cards = part.cards.map(card => {
+      // A missing card and all first-page headings are fixed tool text.
+      if (part.overview && card.status === 'missing') return card;
       const env = environments.get(card.file);
       const lines = card.lines.map((line, index) => {
         if (!env) return hide(line);
@@ -252,11 +256,11 @@ export async function createRedactor(projectFolder, list) {
         return hideText(line, env.valueRanges[row]);
       });
       return {
-        ...card, title: hide(card.title), description: hide(card.description),
+        ...card, title: part.overview ? card.title : hide(card.title), description: hide(card.description),
         lines, hiddenLines: lines.some((line, index) => line !== card.lines[index])
       };
     });
-    return { project: hide(project), part: { name: hide(part.name), cards } };
+    return { project: hide(project), part: { ...part, name: part.overview ? part.name : hide(part.name), cards } };
   }
 
   function unsafeDisplayPath(file) {

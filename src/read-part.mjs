@@ -1,4 +1,5 @@
 import { realpath, stat } from 'node:fs/promises';
+import { buildOverview, checkOverviewParts, overviewLabel } from './overview.mjs';
 import { readSource } from './project-source.mjs';
 import { Refusal } from './refusal.mjs';
 
@@ -23,13 +24,26 @@ function checkExtraFields(object, allowed, label, problems) {
   }
 }
 
-function listCards(list, problems) {
+function listCards(list, overview, problems) {
   if (!isObject(list)) {
     problems.push('The list must contain a project name and a part.');
     return [];
   }
-  checkExtraFields(list, ['project', 'part'], 'The list', problems);
+  checkExtraFields(list, ['project', overview ? 'overview' : 'part'], 'The list', problems);
   if (!hasText(list.project)) problems.push('The project name is missing or needs text.');
+  if (overview) {
+    if (!isObject(list.overview)) {
+      problems.push('The overview needs a list of cards for the five parts.');
+      return [];
+    }
+    checkExtraFields(list.overview, ['cards'], 'The overview', problems);
+    if (!Array.isArray(list.overview.cards)) {
+      problems.push('The overview needs a list of cards for the five parts.');
+      return [];
+    }
+    checkOverviewParts(list.overview.cards, problems);
+    return list.overview.cards;
+  }
   if (!isObject(list.part)) {
     problems.push('The list needs a part with a name and cards.');
     return [];
@@ -53,12 +67,22 @@ function cardLabel(card, number, hide) {
   return `Card ${number} ${JSON.stringify(printable)}`;
 }
 
-function checkCard(card, label, source, hide, problems) {
+function checkCard(card, label, source, hide, problems, overview) {
   if (!isObject(card)) {
     problems.push(`${label}: supply a title, file, line numbers and description.`);
     return;
   }
-  checkExtraFields(card, ['title', 'file', 'startLine', 'endLine', 'description'], label, problems);
+  if (overview && card.status === 'missing') {
+    checkExtraFields(card, ['title', 'status'], label, problems);
+    return;
+  }
+  if (overview && card.status !== 'found') {
+    problems.push(`${label}: set the status to found or missing.`);
+    return;
+  }
+  const fields = ['title', 'file', 'startLine', 'endLine', 'description'];
+  if (overview) fields.push('status');
+  checkExtraFields(card, fields, label, problems);
   for (const field of ['title', 'description']) {
     if (!hasText(card[field])) problems.push(`${label}: the ${field} is missing or needs text.`);
   }
@@ -91,7 +115,8 @@ function checkCard(card, label, source, hide, problems) {
 
 export async function readPart(projectDir, list, redactor) {
   const problems = [];
-  const input = listCards(list, problems);
+  const overview = isObject(list) && Object.hasOwn(list, 'overview');
+  const input = listCards(list, overview, problems);
   let root;
   try {
     const resolved = await realpath(projectDir);
@@ -105,6 +130,7 @@ export async function readPart(projectDir, list, redactor) {
   // message. An early title can contain a password assigned in a later file.
   const sources = new Map();
   for (const card of input) {
+    if (overview && card?.status !== 'found') continue;
     if (!root || !validPath(card?.file) || sources.has(card.file)) continue;
     const source = await readSource(root, card.file);
     sources.set(card.file, source);
@@ -112,9 +138,9 @@ export async function readPart(projectDir, list, redactor) {
   }
   const hide = value => redactor ? redactor.hide(value) : value;
   for (const [index, card] of input.entries()) {
-    const label = cardLabel(card, index + 1, hide);
+    const label = overview ? overviewLabel(card, index + 1) : cardLabel(card, index + 1, hide);
     const source = sources.get(card?.file);
-    checkCard(card, label, source, hide, problems);
+    checkCard(card, label, source, hide, problems, overview);
     if (source?.lines && redactor?.unsafeDisplayPath?.(card.file)) {
       problems.push(`${label}: the file path contains a recognized secret and cannot be shown in the diagram.`);
     }
@@ -122,9 +148,10 @@ export async function readPart(projectDir, list, redactor) {
   if (problems.length) {
     throw new Refusal(problems.map((reason, index) => `${index + 1}. ${reason}`).join('\n'));
   }
-  const cards = input.map(card => ({
-    ...card,
-    lines: sources.get(card.file).lines.slice(card.startLine - 1, card.endLine),
-  }));
-  return { project: list.project, part: { name: list.part.name, cards } };
+  const cards = input.map(card => {
+    if (overview && card.status === 'missing') return card;
+    return { ...card, lines: sources.get(card.file).lines.slice(card.startLine - 1, card.endLine) };
+  });
+  const part = overview ? buildOverview(cards) : { name: list.part.name, cards };
+  return { project: list.project, part };
 }
