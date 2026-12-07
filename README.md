@@ -2,11 +2,11 @@
 
 Code Diagram shows an owner which parts a built project has. On the first page, “What this project has”, select a found part to read a plain explanation and the numbered lines behind it. A faded card means the project has no such part. The diagram works offline and carries its own font.
 
-The [agent instructions](skills/code-diagram/SKILL.md) start with an empty-folder check. For a project with code, the agent asks where to save the diagram, shows the first page and waits for the owner's yes. If a part looks wrong, the agent reads the code again and draws a corrected first page.
+The agent asks where to save the diagram, shows the first page and waits for the owner's yes. If a part looks wrong, the agent reads the code again and draws a corrected first page. After approval, the owner can scroll through the API doors, database sheets and links, and keys and their uses in the same file. Each box opens the lines behind it. On a narrow screen the rows stack. [Agent instructions](skills/code-diagram/SKILL.md)
 
 ## Draw a page
 
-From this repository, use Node.js 20 or later. Write a [first-page list or a single-part list](docs/card-list.md), then run the drawing tool with the project folder, the list and a new output filename.
+From this repository, use Node.js 20 or later. Write a first-page, single-part or scrolling list, then run the drawing tool with the project folder, the list and a new output filename. [List format](docs/card-list.md)
 
 ```sh
 node src/draw.mjs "/path/to/project" "/path/to/cards.json" "/path/to/diagram.html"

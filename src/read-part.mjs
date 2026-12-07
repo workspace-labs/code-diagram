@@ -113,10 +113,12 @@ function checkCard(card, label, source, hide, problems, overview) {
   }
 }
 
-export async function readPart(projectDir, list, redactor) {
-  const problems = [];
+export async function readPart(projectDir, list, redactor, details) {
+  const problems = details?.problems ?? [];
   const overview = isObject(list) && Object.hasOwn(list, 'overview');
   const input = listCards(list, overview, problems);
+  const entries = input.map((card, index) => ({ card, overview, index }));
+  for (const card of details?.proofs ?? []) entries.push({ card, proofLabel: card.title });
   let root;
   try {
     const resolved = await realpath(projectDir);
@@ -129,29 +131,32 @@ export async function readPart(projectDir, list, redactor) {
   // Learn values from the whole referenced file before naming any card in a
   // message. An early title can contain a password assigned in a later file.
   const sources = new Map();
-  for (const card of input) {
-    if (overview && card?.status !== 'found') continue;
+  for (const { card, overview: firstPage } of entries) {
+    if (firstPage && card?.status !== 'found') continue;
     if (!root || !validPath(card?.file) || sources.has(card.file)) continue;
     const source = await readSource(root, card.file);
     sources.set(card.file, source);
     if (source.lines && redactor) redactor.observe(source.lines.join('\n'), card.file);
   }
   const hide = value => redactor ? redactor.hide(value) : value;
-  for (const [index, card] of input.entries()) {
-    const label = overview ? overviewLabel(card, index + 1) : cardLabel(card, index + 1, hide);
+  for (const { card, overview: firstPage, index, proofLabel } of entries) {
+    const label = proofLabel ?? (firstPage ? overviewLabel(card, index + 1) : cardLabel(card, index + 1, hide));
     const source = sources.get(card?.file);
-    checkCard(card, label, source, hide, problems, overview);
-    if (source?.lines && redactor?.unsafeDisplayPath?.(card.file)) {
+    checkCard(card, label, source, hide, problems, firstPage);
+    if (source?.lines && (redactor?.unsafeDisplayPath?.(card.file) || (details && hide(card.file) !== card.file))) {
       problems.push(`${label}: the file path contains a recognized secret and cannot be shown in the diagram.`);
     }
   }
   if (problems.length) {
     throw new Refusal(problems.map((reason, index) => `${index + 1}. ${reason}`).join('\n'));
   }
-  const cards = input.map(card => {
-    if (overview && card.status === 'missing') return card;
+  function withLines(card) {
+    if (card.status === 'missing') return card;
     return { ...card, lines: sources.get(card.file).lines.slice(card.startLine - 1, card.endLine) };
-  });
+  }
+  const cards = input.map(withLines);
   const part = overview ? buildOverview(cards) : { name: list.part.name, cards };
-  return { project: list.project, part };
+  const result = { project: list.project, part };
+  if (details) result.proofs = details.proofs.map(withLines);
+  return result;
 }

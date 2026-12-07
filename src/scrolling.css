@@ -1,0 +1,53 @@
+.scrolling {
+  padding: 0 32px;
+  scrollbar-gutter: stable;
+}
+.diagram-page {
+  max-width: 1600px;
+  margin-inline: auto;
+  padding-block: 32px;
+}
+.diagram-page + .diagram-page { border-top: 1px solid var(--line); }
+.diagram-page:last-child { min-height: 100%; }
+.page-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.page-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--page);
+  background: var(--text);
+  font-size: 16px;
+}
+.page-heading h2 { flex-shrink: 0; font-weight: 500; }
+.page-summary, .page-position {
+  color: var(--quiet);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.page-position { margin-inline-start: auto; text-align: right; }
+.scrolling .overview { max-width: none; margin-top: 0; }
+.scrolling a { scroll-margin: 16px; }
+.scrolling ~ .panel { z-index: 1; min-height: 0; }
+.scrolling ~ .panel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .scrolling { padding-inline: 16px; }
+  .diagram-page { padding-block: 24px; }
+  .page-heading {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 4px 8px;
+  }
+  .page-summary, .page-position { grid-column: 2; }
+  .page-position { margin: 0; text-align: start; }
+}

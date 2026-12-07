@@ -42,7 +42,8 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 - **Covers:** M4, DESIGN.md: Pieces
 - **How we know it works:** SmartRoute's diagram is one HTML file with a page for each part the project really has (such as the Frontend, the Backend, the API, the Database, and Keys and secrets), in the page shapes approved in the samples. Scroll from the first page to the last with no page button to press. On the Keys page every key shows its name and where it lives, never its letters. Click three cards on three different pages: each opens its panel with the real lines.
   - Changed 2026-12-07: the clinic's diagram with five named pages → SmartRoute's diagram with a page for each part it really has, because the clinic is removed and SmartRoute's own parts decide the pages.
-- **Status:** not started
+- **Built:** The first half adds the scrolling overview, API doors, database sheets and links, and keys and their uses. Each box opens its source lines. The second half still owes the Frontend and Backend pages.
+- **Status:** ◐ waiting for your check (ran: node --test, throwaway-copy draw, offline desktop and 390 px browser checks, 2026-12-07)
 
 ### Step 6: End to end, the last page
 - **Covers:** M4

@@ -1,6 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { readPart } from './read-part.mjs';
-import { createRedactor } from './redact-part.mjs';
+import { readDiagram } from './read-diagram.mjs';
 import { Refusal } from './refusal.mjs';
 import { renderPage } from './render-page.mjs';
 
@@ -21,9 +20,7 @@ async function draw(args) {
   } catch {
     throw new Refusal('1. The card list must be a UTF-8 text file containing valid JSON.');
   }
-  const redactor = await createRedactor(projectFolder, list);
-  const part = await readPart(projectFolder, list, redactor);
-  const html = await renderPage(redactor.redactPart(part));
+  const html = await renderPage(await readDiagram(projectFolder, list));
   try {
     await writeFile(outputFile, html, { flag: 'wx' });
   } catch (error) {

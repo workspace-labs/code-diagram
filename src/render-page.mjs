@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { renderShape } from './page-shapes.mjs';
 
 function text(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -53,7 +54,44 @@ function panel(card, index) {
   </aside>`;
 }
 
-export async function renderPage({ project, part }) {
+const shapes = [
+  ['api', 'API', 'Who can call each door, what it checks, and what comes back.'],
+  ['database', 'Database', 'The sheets, what each one holds, and how they link together.'],
+  ['keys', 'Keys and secrets', 'The names of the keys, where they live, and what uses them.'],
+];
+
+function scrollingSections(part, pages, overview, panels) {
+  let cardIndex = part.cards.length;
+  function box(title, description, proof, cssClass, innerHtml) {
+    const index = cardIndex++;
+    panels.push(panel({ ...proof, title, description: description || title }, index));
+    const words = innerHtml ?? `<span class="box-title">${text(title)}</span>${
+      description ? `<span class="box-description">${text(description)}</span>` : ''}`;
+    return `<a class="${cssClass}" id="card-${index + 1}" href="#panel-${index + 1}">${words}</a>`;
+  }
+  const overviewSummary = part.cards.some(card => card.status === 'found')
+    ? 'The parts found in the code. Select a card with a file to see its lines.'
+    : 'The parts checked in this project.';
+  const sections = [[part.name, overviewSummary, overview]];
+  for (const [kind, name, summary] of shapes) {
+    if (pages[kind]) sections.push([name, summary, renderShape(kind, pages[kind], box)]);
+  }
+  return sections.map(([name, summary, content], index) => {
+    const n = index + 1;
+    const position = `${n} of ${sections.length}${n < sections.length ? ' · scroll down for the next' : ''}`;
+    return `<section class="diagram-page" aria-labelledby="page-${n}">
+      <div class="page-heading">
+        <span class="page-number" aria-hidden="true">${n}</span>
+        <h2 id="page-${n}">${text(name)}</h2>
+        <p class="page-summary">${summary}</p>
+        <p class="page-position">${position}</p>
+      </div>
+      ${content}
+    </section>`;
+  }).join('\n');
+}
+
+export async function renderPage({ project, part, pages }) {
   const [css, font, license, overviewCss] = await Promise.all([
     readFile(new URL('./diagram.css', import.meta.url), 'utf8'),
     readFile(new URL('../docs/fonts/Outfit.woff2', import.meta.url), 'base64'),
@@ -69,6 +107,11 @@ export async function renderPage({ project, part }) {
     cards = partFlow(part.cards);
   }
   const panels = part.cards.flatMap((card, index) => card.status === 'missing' ? [] : [panel(card, index)]);
+  const content = pages ? scrollingSections(part, pages, cards, panels) : `<h2>${text(part.name)}</h2>
+    ${hint ? `<p class="hint">${hint}</p>` : ''}
+    ${cards}`;
+  const scrollCss = pages ? (await Promise.all(['scrolling.css', 'page-shapes.css'].map(file =>
+    readFile(new URL(file, import.meta.url), 'utf8')))).join('\n') : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -81,15 +124,13 @@ export async function renderPage({ project, part }) {
       src: url(data:font/woff2;base64,${font}) format('woff2');
       font-weight: 100 900;
     }
-    ${css}${overviewCss}
+    ${css}${overviewCss}${scrollCss}
   </style>
 </head>
 <body>
   <header><h1>${text(project)} <span>— how it works inside</span></h1></header>
-  <main>
-    <h2>${text(part.name)}</h2>
-    ${hint ? `<p class="hint">${hint}</p>` : ''}
-    ${cards}
+  <main${pages ? ' class="scrolling"' : ''}>
+    ${content}
   </main>
   ${panels.join('\n')}
   <template id="outfit-license"><pre>${text(license)}</pre></template>

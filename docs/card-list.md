@@ -1,6 +1,6 @@
 # Write a card list
 
-Save a UTF-8 JSON object with a `project` name. Choose `overview` to draw “What this project has” or `part` to draw one part on its own.
+Save a UTF-8 JSON object with a `project` name. Use `overview` for “What this project has”, or `part` for a single part. After the owner approves the overview, keep it and add `pages` to draw one scrolling file.
 
 ## What this project has
 
@@ -52,7 +52,76 @@ Give `part` a `name` and a nonempty `cards` array, ordered the way the reader sh
 }
 ```
 
-## Source evidence for either page
+## The scrolling list
+
+Add one property to `pages` for each of the following parts marked `found` in the overview. Omit a property when its part is marked `missing`. The tool draws them in the order API, Database, Keys and secrets. An overview with no `pages` still produces the original first page.
+
+Every door, sheet, relationship and key needs its own `proof`. A proof contains exactly a project-relative `file`, a `startLine` and an `endLine`. Each box within a row inherits that proof unless you supply a more specific one. The filenames and numbers below illustrate the format. Substitute actual evidence when writing a list.
+
+### API
+
+Set `pages.api` to a list of doors. In `caller`, say who makes the request and whether sign-in is involved. Give the door's method and address in its title and a plain explanation in its description. When the framework generates the URL and the source proves only a callable name, use that name after the method and explain it. A checked door needs both a question and a refusal. For a door without a check, replace both with a `noCheck` box explaining what the code allows.
+
+```json
+{
+  "proof": { "file": "doors.js", "startLine": 8, "endLine": 15 },
+  "caller": { "title": "Signed-in reader" },
+  "door": { "title": "GET /colours", "description": "Read the saved colours." },
+  "check": {
+    "title": "Can this reader see the palette?",
+    "proof": { "file": "access.js", "startLine": 2, "endLine": 4 }
+  },
+  "returns": { "title": "The colours" },
+  "refusal": { "title": "Access denied" }
+}
+```
+
+### Database
+
+Set `pages.database` to an object with `sheets` and `links`. Give each sheet its own text `id`. Its `name` appears on the card. Each column needs a name and a plain meaning. Add a proof to a column defined elsewhere. A link names two sheet IDs, points from `from` to `to`, and has its own label and proof. Use an empty `links` array when there are no relationships to draw.
+
+```json
+{
+  "sheets": [
+    {
+      "id": "set", "name": "palettes",
+      "proof": { "file": "schema.sql", "startLine": 1, "endLine": 3 },
+      "columns": [{ "name": "id", "meaning": "Palette number" }]
+    },
+    {
+      "id": "shade", "name": "colours",
+      "proof": { "file": "schema.sql", "startLine": 5, "endLine": 8 },
+      "columns": [{ "name": "palette_id", "meaning": "Palette this colour belongs to" }]
+    }
+  ],
+  "links": [{
+    "from": "shade", "to": "set", "label": "One palette · many colours",
+    "proof": { "file": "schema.sql", "startLine": 6, "endLine": 6 }
+  }]
+}
+```
+
+### Keys and secrets
+
+Set `pages.keys` to a list. In each row use the key's code name, the place it lives, and the part that uses it. The key title is an identifier starting with a letter or underscore. Following characters can include letters, digits, underscores, dots and hyphens. Never put the value in the list. Each box accepts `title`, optional `description` and optional `proof`.
+
+```json
+{
+  "proof": { "file": "settings.js", "startLine": 4, "endLine": 4 },
+  "key": { "title": "PALETTE_KEY" },
+  "location": { "title": "Server settings" },
+  "uses": {
+    "title": "Colour importer",
+    "proof": { "file": "import.js", "startLine": 9, "endLine": 12 }
+  }
+}
+```
+
+### Readable sizes
+
+Each included page needs at least one row or sheet. The tool accepts up to 30 doors, 30 keys, 32 sheets, 25 columns per sheet and 30 relationships. It checks the link layout before drawing. A link back to the same sheet or a graph that needs more than three overlapping side lanes receives a numbered reason. When showing a smaller set, tell the owner which relationships were left out and why.
+
+## Source evidence for all formats
 
 Use exactly the fields shown. All names and descriptions must contain text. For `file`, give the path to a regular UTF-8 text file inside the selected project, using forward slashes between names. Start at the project root and omit `.` and `..` components. Never put source lines or secret values in the list.
 
@@ -64,4 +133,6 @@ The tool recognizes values assigned to names such as `password` and `apiKey`, al
 
 When a card shows a root `.env` or `.env.*` file, it hides values on their own setting lines. Under an ordinary setting name, the tool looks for a nonnumeric value of at least 16 characters containing both letters and digits and no whitespace. Settings such as `PORT=3000`, `DEBUG=true` and `APP_NAME=Road` leave those numbers and words readable elsewhere.
 
-A secret stored only under an ordinary name with no recognizable key shape stays visible, so check the panels before sharing the diagram.
+For a scrolling list, naming a setting on the Keys page also lets the tool recognize its literal values, including quoted defaults and joined strings in common JavaScript, TypeScript and Python assignments. A scrolling list is refused if masking would change a proof's file path. Prefer short source ranges that show how the code reads or uses the setting by name.
+
+Unlisted values under ordinary names and values assembled in unfamiliar ways can escape recognition. Inspect the panels before sharing. If a range would disclose a value, choose source lines that show the key by name and draw to a fresh file.

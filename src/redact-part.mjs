@@ -1,3 +1,4 @@
+import { collectExpressionLiterals, collectLookupDefaults } from './declared-key-values.mjs';
 import { collectEnvironmentValues } from './environment-values.mjs';
 import { Refusal } from './refusal.mjs';
 
@@ -83,13 +84,18 @@ function plainSetting(text, keyStart, start, file) {
   return value.split(comment, 1)[0].trimEnd();
 }
 
-function collectNamedValues(text, remember, file) {
+function collectNamedValues(text, remember, file, keyNames) {
   const yaml = /\.ya?ml$/iu.test(file);
+  const code = /\.(?:[cm]?[jt]sx?|py|json5?)$/iu.test(file);
+  if (code && keyNames.size) collectLookupDefaults(text, keyNames, remember);
   for (const match of text.matchAll(assignment)) {
-    if (!isCredentialName(match[1])) continue;
+    const name = match[1];
+    const declared = keyNames.has(name) || keyNames.has(name.split('.').at(-1));
+    if (!isCredentialName(name) && !declared) continue;
     if (match[1] === 'key' && isTagAttribute(text, match.index)) continue;
     let start = match.index + match[0].length;
     while (start < text.length && /\s/u.test(text[start])) start++;
+    if (declared && code) collectExpressionLiterals(text, start, remember);
     if (['"', "'", '`'].includes(text[start])) {
       const literal = quotedValue(text, start, yaml);
       const authorization = /^(?:Basic|Bearer)[ \t]+(\S+)$/iu.exec(literal);
@@ -139,6 +145,14 @@ function isTagAttribute(text, index) {
 }
 
 export async function createRedactor(projectFolder, list) {
+  // A Keys page identifies settings that are private even under an ordinary
+  // name. Learn their values across the same source set as recognized secrets.
+  const keyNames = new Set();
+  if (Array.isArray(list?.pages?.keys)) {
+    for (const row of list.pages.keys) {
+      if (typeof row?.key?.title === 'string') keyNames.add(row.key.title);
+    }
+  }
   const literals = new Map();
   const shapes = new Set();
   let matchRules;
@@ -185,7 +199,7 @@ export async function createRedactor(projectFolder, list) {
   }
 
   function learn(text, file) {
-    collectNamedValues(text, remember, file);
+    collectNamedValues(text, remember, file, keyNames);
     learnKeyShapes(text);
     for (const match of text.matchAll(/-----BEGIN [^-]*PRIVATE KEY-----([\s\S]*?)-----END [^-]*PRIVATE KEY-----/gu)) {
       remember(match[1]);
@@ -198,7 +212,7 @@ export async function createRedactor(projectFolder, list) {
   }
 
   const environments = await collectEnvironmentValues(projectFolder, (name, value) => {
-    if (isCredentialName(name)) {
+    if (isCredentialName(name) || keyNames.has(name)) {
       const header = /^(?:Basic|Bearer)[ \t]+(\S+)$/iu.exec(value);
       remember(header ? header[1] : value);
     } else if (looksLikeEnvironmentSecret(value)) remember(value);
@@ -238,6 +252,17 @@ export async function createRedactor(projectFolder, list) {
     return hideText(text);
   }
 
+  function redactProof({ file, startLine, endLine, lines: source }) {
+    const env = environments.get(file);
+    const lines = source.map((line, index) => {
+      if (!env) return hide(line);
+      const row = startLine - 1 + index;
+      if (env.lines[row] !== line) throw new Refusal('1. An environment file changed during the drawing. Run the tool again.');
+      return hideText(line, env.valueRanges[row]);
+    });
+    return { file, startLine, endLine, lines, hiddenLines: lines.some((line, index) => line !== source[index]) };
+  }
+
   function redactPart({ project, part }) {
     // A cropped range can start in the middle of a tag or a string. Use the
     // full-file context whenever the reader already supplied it.
@@ -248,16 +273,9 @@ export async function createRedactor(projectFolder, list) {
     const cards = part.cards.map(card => {
       // A missing card and all first-page headings are fixed tool text.
       if (part.overview && card.status === 'missing') return card;
-      const env = environments.get(card.file);
-      const lines = card.lines.map((line, index) => {
-        if (!env) return hide(line);
-        const row = card.startLine - 1 + index;
-        if (env.lines[row] !== line) throw new Refusal('1. An environment file changed during the drawing. Run the tool again.');
-        return hideText(line, env.valueRanges[row]);
-      });
       return {
-        ...card, title: part.overview ? card.title : hide(card.title), description: hide(card.description),
-        lines, hiddenLines: lines.some((line, index) => line !== card.lines[index])
+        ...card, ...redactProof(card), title: part.overview ? card.title : hide(card.title),
+        description: hide(card.description),
       };
     });
     return { project: hide(project), part: { ...part, name: part.overview ? part.name : hide(part.name), cards } };
@@ -270,7 +288,7 @@ export async function createRedactor(projectFolder, list) {
     return keyShapes.some(shape => file.search(shape) !== -1);
   }
 
-  return { observe, hide, unsafeDisplayPath, redactPart };
+  return { observe, hide, unsafeDisplayPath, redactPart, redactProof };
 }
 
 function isWholeValue(text, start, end) {
