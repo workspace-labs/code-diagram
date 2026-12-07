@@ -1,0 +1,66 @@
+/* Each gap is a separate grid cell. Cards can grow without moving a line
+   inside the words, and the no branch always has a row of its own. */
+.lane-map { container:lane-map / inline-size; padding:4px clamp(4px,3.2%,38px) 8px; }
+.lane-track,.lane-stage-row { display:grid; grid-template-columns:var(--track); min-width:0; }
+.lane-stage-row,.lane-heading,.lane-mobile-stage { font-size:11px; font-weight:500; line-height:1.24;
+  text-transform:uppercase; letter-spacing:.11em; color:var(--quiet); overflow-wrap:anywhere; }
+.lane-stage-row { text-align:center; margin:4px 0 10px; }
+.lane-heading { margin:0 0 4px; }
+.lane-node,.lane-refusal { min-width:0; display:flex; align-items:stretch; grid-column:var(--col); }
+.lane-node { grid-row:1; }
+.lane-refusal { grid-row:3; }
+.lane-node .part-card,.lane-refusal .part-card { flex:1; min-width:0; min-height:50px; }
+.lane-refusal .part-card { min-height:36px; }
+.lane-path { margin:0 0 12px; }
+.lane-path:last-child { margin-bottom:0; }
+.lm-api .lane-path,.lm-keys .lane-path { margin-bottom:20px; }
+.lm-api .lane-path:last-child,.lm-keys .lane-path:last-child { margin-bottom:0; }
+.lm-keys .lane-stage-row,.lm-api .lane-stage-row { margin-block:8px 16px; }
+.lm-api .lane-node .part-card,.lm-keys .lane-node .part-card { min-height:55px; }
+.lm-api .lane-refusal .part-card { min-height:44px; }
+.lane-mobile-stage { display:none; }
+.lane-wire { color:var(--route); position:relative; display:block; min-width:0; text-decoration:none; }
+.lane-wire:focus-visible { outline:2px solid var(--route); outline-offset:1px; }
+.lane-across { grid-row:1; grid-column:var(--from)/var(--to); }
+.lane-drop { grid-row:2; grid-column:var(--from)/var(--to); height:19px; color:var(--color-error); }
+.lane-wire b { background:var(--page); position:absolute; font-size:11px; font-weight:600; line-height:1; z-index:1; }
+.lane-across b { left:4px; bottom:calc(50% + 3px); color:var(--color-works); }
+.lane-drop b { left:calc(50% + 6px); top:3px; }
+.lane-stroke,.lane-tip { position:absolute; display:block; pointer-events:none; }
+.lane-across .lane-stroke { left:0; right:3px; top:50%; height:1.5px; background:currentColor; }
+.lane-drop .lane-stroke { width:1.5px; left:50%; top:0; bottom:3px; background:currentColor; }
+.lane-tip { width:8px; height:8px; }
+.lane-across .lane-tip { right:1px; top:calc(50% - 3.3px); }
+.lane-drop .lane-tip { bottom:0; left:calc(50% - 3.3px); transform:rotate(90deg); }
+.lane-tip::before { content:''; display:block; width:100%; height:100%; background:currentColor;
+  clip-path:polygon(0 0, 100% 50%, 0 100%, 24% 50%); }
+.by-hand .lane-across .lane-stroke { top:calc(50% - 2px); height:5px; mask:var(--pen-horizontal) center/100% 100% no-repeat; }
+.by-hand .lane-drop .lane-stroke { left:calc(50% - 2px); width:5px; mask:var(--pen-vertical) center/100% 100% no-repeat; }
+.by-hand .lane-tip::before { clip-path:none; mask:var(--pen-tip) center/100% 100% no-repeat; }
+/* At reading width the success route runs down the left column. A refusal
+   sits beside the question on a separate red branch with room for "no". */
+@container lane-map (max-width:680px) {
+  .lane-stage-row { display:none; }
+  .lane-heading { padding:8px 0 2px; }
+  .lane-track { grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr); align-items:center; }
+  .lane-track:not(:has(.lane-refusal)) { grid-template-columns:minmax(0,1fr); }
+  .lane-path+.lane-path { border-top:1px solid var(--line); padding-top:4px; }
+  .lane-node,.lane-refusal { position:relative; grid-row:calc(2 * var(--order) - 1); }
+  .lane-node { grid-column:1; display:flex; flex-direction:column; }
+  .lane-refusal { grid-column:3; margin-top:18px; }
+  .lane-mobile-stage { display:block; font-size:10px; line-height:14px; padding:2px 0; }
+  .lane-node .part-card,.lane-refusal .part-card { min-height:48px; }
+  .lane-across { grid-row:calc(2 * var(--order)); grid-column:1; height:20px; }
+  .lane-drop { grid-row:calc(2 * var(--order) - 1); grid-column:2; height:24px; margin-top:18px; }
+  .lane-drop b { left:2px; top:auto; bottom:calc(50% + 2px); }
+  .lane-across b { left:calc(50% + 6px); top:4px; bottom:auto; }
+  .lane-drop .lane-stroke,.by-hand .lane-drop .lane-stroke { left:0; right:3px; top:50%; height:1.5px; bottom:auto; width:auto; }
+  .lane-across .lane-stroke,.by-hand .lane-across .lane-stroke { left:50%; right:auto; top:0; bottom:3px; width:1.5px; height:auto; }
+  .by-hand .lane-drop .lane-stroke { height:5px; top:calc(50% - 2px); mask-image:var(--pen-horizontal); }
+  .by-hand .lane-across .lane-stroke { width:5px; left:calc(50% - 2px); mask-image:var(--pen-vertical); }
+  .lane-drop .lane-tip { right:1px; left:auto; bottom:auto; top:calc(50% - 3.3px); transform:none; }
+  .lane-across .lane-tip { left:calc(50% - 3.3px); right:auto; top:auto; bottom:0; transform:rotate(90deg); }
+}
+.lane-node .part-title,.lane-refusal .part-title {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+}

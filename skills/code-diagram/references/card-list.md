@@ -160,6 +160,50 @@ Set `pages.keys` to a list. In each row use the key's code name, the place it li
 }
 ```
 
+### Part board choices
+
+The five part lists supply the evidence. Add an optional `boards` object inside `pages` to choose names, order and placement. Its keys are `frontend`, `backend`, `api`, `database` and `keys`. Only name parts that have a page. IDs refer to the original list. Row, stage, link and extra-card numbers start at 1. The tool chooses coordinates and draws the lines.
+
+For example, the two screens in the Frontend example can share a lane. The two sheets in the Database example can sit in named columns. This example only groups items that already have proof.
+
+```json
+{
+  "boards": {
+    "frontend": {
+      "lanes": [{"name":"Choose a colour","columns":[["start"],["edit"]]}],
+      "side": [1]
+    },
+    "database": {
+      "columns": [
+        {"name":"Collection","sheets":["set"]},
+        {"name":"Contents","sheets":["shade"]}
+      ],
+      "centres": ["set"]
+    }
+  }
+}
+```
+
+**Frontend.** Put every connected screen in exactly one lane. Each lane has a short `name` and `columns`, read left to right. A column lists screen IDs in top-to-bottom order. The tool pairs a page address with its screen when their original titles match uniquely. If needed, use `addresses: [{"screen":"edit","page":2}]` for a proven match. Other address rows remain reachable in the band. Order all shared pieces with `side: [1,2]` and all isolated screens with `band: ["id"]`, or omit those fields for list order.
+
+**Backend, API and Keys.** Each row or path is a lane. To name the buttons or change their order, list each row once, e.g. `lanes: [{"row":1,"name":"Mix a shade"}]`. Backend accepts a board-wide `stages` list and, per lane, an optional `stages` list of increasing stage numbers, one per step. The last stage holds the result. For example, `["Receive","Decide","Send"]` places a two-step path at `[1,2]`. Multiple results each get a run with the same original proof panels. Each API row has four stages and a refusal under a checked door. Each key row has three stages. In `side`, and in the API `band`, list row numbers in display order. Use `[]` to omit that region. To show a separate fact there, replace its row number with an object such as `{"row":1,"extra":1}`.
+
+**Database.** List every connected sheet once under `columns`, using `{"name":"...","sheets":["id"]}`. Put the sheet IDs to highlight in `centres`. The original relationship words open the existing proof. To draw short end marks, provide a new card in `extra` and a `marks` entry such as `{"link":1,"fromMark":"many","toMark":"1","extra":1}`. A newly traced relationship uses `newLinks` with `from` and `to` sheet IDs in place of `link`. Read both ends, including whether a value can be absent or must be unique. Use `1`, `many` or `up to 1`. The marked endpoints become part of the statement the fresh reader checks. The original relationship stays accessible from its sheet. Order storage evidence in `side` by extra-card number and isolated sheets in `band` by ID. Select any sheet to open **Its columns**, then a column or the sheet’s own lines. Closing the source returns to the sheet’s column list.
+
+**New evidence.** A board’s `extra` list holds up to 64 entries. Each has a `title`, a `description` and its own `proof`. Place each extra on the board that owns it. A side or band citation for a specific lane includes its path, door or key in the panel the fresh reader checks. A heading names a group. A factual claim needs a source panel. Keep layout choices outside the project, with the card list. New extra cards receive separate panel numbers so existing results keep working.
+
+| Board | Lanes and boxes | Side and band |
+|---|---|---|
+| Frontend | Up to 12 lanes, 5 columns per lane, 6 screens per column and 24 per lane. | Up to 12 shared pieces and 32 isolated screens or unmatched address rows in the band. |
+| Backend | Up to 12 paths, 1–8 steps and 1–4 results per path, 2–9 stages. A question has one stop. | Up to one side card per path. |
+| API | Up to 30 doors, each with four map boxes and at most one stop. | Up to one side card and one band card per door. |
+| Database | Up to 32 sheets of 25 columns each. Up to 5 named map columns with 12 sheets each and 8 centres. Up to 30 original relationships and 24 additional links. | Up to 12 storage cards and 32 unlinked sheets. |
+| Keys | Up to 30 lanes, three map boxes per key. | Up to one side card per key. |
+
+Keep Frontend lane and Database column headings within 44 characters. Backend, API and Keys button names take up to 32 and Backend stage headings up to 24. Dense graphs can reach the routing limit sooner. Follow the numbered reason to split a lane, move boxes or group fewer connections.
+
+Earlier scrolling lists need no conversion. The same boxes and agreements are placed on boards using the recorded paths, row order and connected groups. When a list supplies no cardinality, the link keeps its original wording. Additional storage or check-location claims need supporting evidence. Single-part lists and overview-only lists keep their original shape.
+
 ### End to end
 
 For a composed board, add `board` inside `pages.endToEnd`, beside `paths` and `links`. Name the boxes and their stages. The tool places the boxes and routes the arrows. It leaves out empty bands. Try one to four representative journeys. Use the same reference where paths meet.

@@ -3,6 +3,9 @@
 import { bindHiddenWords } from './card-checks.mjs';
 import { checkBoardReadability } from './board-readability.mjs';
 import { databaseLayoutProblem } from './sheet-layout.mjs';
+import { prepareGraphOptions } from './graph-board-options.mjs';
+import { bindGraphClaims } from './graph-board-claims.mjs';
+import { bindLaneClaims, prepareLaneOptions } from './lane-options.mjs';
 import { prepareFrontend } from './frontend.mjs';
 import { prepareBackend } from './backend.mjs';
 import { prepareDeeper } from './deeper.mjs';
@@ -143,7 +146,7 @@ export function preparePages(list) {
     return db;
   }
 
-  const input = fields(list.pages, [...Object.keys(partNames), 'endToEnd', 'deeper'], 'The pages');
+  const input = fields(list.pages, [...Object.keys(partNames), 'endToEnd', 'deeper', 'boards'], 'The pages');
   // Older scrolling lists could only describe the last three parts, even
   // when the approved overview showed a frontend and a backend.
   const hasNewPages = ['frontend', 'backend', 'endToEnd'].some(name => Object.hasOwn(input, name));
@@ -175,6 +178,29 @@ export function preparePages(list) {
       unique(names, 'A key with the same name and source');
     }
   }
+  const options = Object.hasOwn(input, 'boards') ? fields(input.boards, Object.keys(partNames), 'Part boards') : {};
+  pages.boards = {};
+  for (const kind of Object.keys(partNames)) {
+    if (!pages[kind]) {
+      if (Object.hasOwn(options, kind)) problems.push('Only supply board choices for a part that has a page.');
+      continue;
+    }
+    // The layout readers rely on valid row ids and endpoints.
+    if (problems.length) continue;
+    const config = Object.hasOwn(options, kind) ? options[kind] : {};
+    if (!object(config)) {
+      problems.push(partNames[kind] + ' board choices need an object.');
+      continue;
+    }
+    const { extra, ...placement } = config;
+    const extraCards = rows(extra === undefined ? [] : extra, 0, 64, partNames[kind] + ' new board cards').map((item, i) => {
+      const label = partNames[kind] + ' board card ' + (i + 1);
+      const c = fields(item, ['title', 'description', 'proof'], label);
+      return { title: text(c.title, label + ' title'), description: text(c.description, label + ' description'), proof: proof(c.proof, label) };
+    });
+    const prepare = kind === 'frontend' || kind === 'database' ? prepareGraphOptions : prepareLaneOptions;
+    pages.boards[kind] = { ...prepare(kind, placement, input[kind], { ...helpers, extraCount: extraCards.length }), extra: extraCards };
+  }
   if (Object.hasOwn(input, 'endToEnd')) {
     pages.endToEnd = prepareEndToEnd(input.endToEnd, pages, helpers);
   }
@@ -197,6 +223,7 @@ export function resolvePages(pages, proofs, hide, localIdentity) {
     if (field === 'proof') return proofs[value];
     if (Array.isArray(value)) return value.map(item => visit(item));
     if (typeof value === 'string') return ['id', 'from', 'to'].includes(field) ? value : hide(value);
+    if (value === null || typeof value !== 'object') return value;
     const entries = Object.entries(value);
     const safe = Object.fromEntries(entries.map(([name, item]) => [name, visit(item, name)]));
     if (safe.proof) {
@@ -213,5 +240,7 @@ export function resolvePages(pages, proofs, hide, localIdentity) {
   const resolved = visit(parts);
   if (endToEnd) resolved.endToEnd = resolveEndToEnd(endToEnd, proofs, hide, localIdentity);
   if (resolved.endToEnd?.board) checkBoardReadability(resolved);
+  bindGraphClaims(resolved);
+  bindLaneClaims(resolved);
   return resolved;
 }

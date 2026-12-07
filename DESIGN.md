@@ -1,5 +1,5 @@
 # DESIGN.md: code-diagram
-> v3 · Approved 2026-12-07
+> v4 · Approved 2026-12-08
 
 ## The feel
 A control room: quiet, near-black or plain daylight, with colour only where it means something. One look, called Control room, in two colours (Dark and Light) and two styles (Clean and By hand). No other look ships with the skill.
@@ -38,7 +38,8 @@ from the internet. Each diagram carries its fonts inside its own file. The real 
 
 ## Pieces
 - **Button:** the path buttons in the title bar. A round pill; the chosen one is filled with the Main color, the others are Quiet text. They work with no JavaScript.
-- **Card:** one thing in the project. A 1 px edge, the plain words on the big line, the file name under it in Quiet text, and a mark in its top right corner: "Checked" in the Works colour, or "File found only" in Quiet text. A card with no file is never drawn.
+- **Card:** one thing in the project. A 1 px edge, the plain words on the big line, the file name under it in Quiet text, and a mark in its top right corner: "Checked" in the Works colour, or "File found only" in Quiet text. A card with no file is never drawn. On a board (a part page or End to end) a card shows its name and at most one quiet line, with a small dot in its lower corner: filled in the Works colour for "Checked", hollow in Quiet for "File found only". The file name and the words are in its click panel, and the board's key says what both dots mean.
+  - Changed 2026-12-08: one card shape → a compact card with a dot on boards, because Mohammad approved every part page as a one-screen board.
 - **Question:** a six-sided box with the question and the limit under it.
 - **Stop:** a pill with an Error edge, where a request ends early.
 - **Click panel:** opens under the title bar, never on top of it, when a card is clicked. It shows the mark, the name, the file, what the agent says the code does, and under that the real lines copied from the file by the tool, with their line numbers. A key's letters are always hidden.
@@ -52,7 +53,8 @@ from the internet. Each diagram carries its fonts inside its own file. The real 
 - Text contrast at least 4.5 : 1 (measured 2026-12-07 for every text colour and both meaning colours, in Dark and in Light, on the page and on cards). In Light the meaning colours are a little darker than in the first samples, his pick from a before-and-after picture, so small words pass.
 - Wherever a keyboard is used, all interactions support it and have a visible focus ring.
 - Motion stays off for people who turn it off. Nothing on the diagram moves.
-- Colour is never the only sign: "Checked" and "File found only" are always written as words.
+- Colour is never the only sign: "Checked" and "File found only" are always written as words in the click panel and in the key. On a board the sign on the card is the dot's shape, filled or hollow.
+  - Changed 2026-12-08: always written as words on the card → as words in the panel and the key, and as the dot's shape on a board card, because a board card has no room for the words.
 - Card edges keep the quiet Lines colour on purpose, in Dark and in Light. It measures about 1.4 : 1 against the page in Dark and 1.3 : 1 in Light, under the 3 : 1 asked of controls, and stays that way: the quiet edge is the approved look, and a card is found by its words and its mark, not by its edge. The focus ring, arrows (also when faded) and the red stop edge do meet 3 : 1.
   - Changed 2026-12-07: no line about card edges → card edges stay quiet on purpose, because Mohammad decided so when a builder proposed brighter edges, and no later agent should change them.
 

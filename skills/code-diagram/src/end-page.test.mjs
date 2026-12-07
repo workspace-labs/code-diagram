@@ -58,8 +58,8 @@ test('End to end closes the scrolling file and shares its part-page panels', asy
   }
   delete list.pages.endToEnd;
   const previous = await draw();
-  const sharedPanels = html.slice(html.indexOf('<aside')).replace(/<a class="close end-close"[^>]*>×<\/a>/gu, '');
-  assert.equal(sharedPanels, previous.slice(previous.indexOf('<aside')));
+  const sharedPanels = html.slice(html.indexOf('<aside class="panel"')).replace(/<a class="close end-close"[^>]*>×<\/a>/gu, '');
+  assert.equal(sharedPanels, previous.slice(previous.indexOf('<aside class="panel"')));
   for (const id of copies) assert.ok(previous.includes('href="#' + id + '"'));
 });
 
@@ -118,7 +118,7 @@ function inspect(frame) {
     }
   }
   const cardByRef = Object.fromEntries(cards.map(el => [el.dataset.ref, el]));
-  const apiReaders = all('.cell-caller a', main);
+  const apiReaders = all('.lm-api .lane-track > .lane-node:first-child a', main);
   const originalReaders = apiReaders.every((reader, i) => '#end-' + reader.hash.slice(1) === cardByRef['api.' + (i + 1) + '.caller'].hash);
   end.scrollIntoView({ block: 'start' });
   const before = main.scrollTop;

@@ -2,7 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { makeCardChecks } from './card-checks.mjs';
 import { checkMark, checkStrip, checkNote } from './check-drawing.mjs';
 import { handInkCss } from './hand-ink.mjs';
-import { renderShape } from './page-shapes.mjs';
+import { registerPart } from './part-panel-order.mjs';
+import { boardContext } from './part-board-frame.mjs';
+import { renderGraphBoard } from './graph-boards.mjs';
+import { renderLaneBoard } from './lane-boards.mjs';
 import { endCatalog } from './end-model.mjs';
 import { renderBoard } from './board-drawing.mjs';
 import { boardDescription } from './board-model.mjs';
@@ -46,7 +49,7 @@ function partFlow(cards) {
   return `<div class="flow">${rows.join('\n')}</div>`;
 }
 
-function panel(card, index, hasEndCopy = false, boardOnly = false) {
+function panel(card, index, hasEndCopy = false, boardOnly = false, closeTarget, copies = []) {
   const number = index + 1;
   const rows = card.lines.map((line, offset) =>
     `<span class="source-line"><span class="line-number">${card.startLine + offset}</span><code>${text(line)}</code></span>`
@@ -56,8 +59,11 @@ function panel(card, index, hasEndCopy = false, boardOnly = false) {
   const endClose = hasEndCopy
     ? `<a class="close end-close" id="end-panel-${number}" href="#end-card-${number}" aria-label="Close panel and return to End to end">×</a>`
     : '';
+  const copyCloses = copies.map(id =>
+    `<a class="close copy-close" id="copy-panel-${id}" href="#copy-card-${id}" aria-label="Close panel and return to this board item">×</a>`
+  ).join('');
   return `<aside class="panel" id="panel-${number}" tabindex="-1" aria-labelledby="name-${number}" data-fingerprint="${card.check.fingerprint}">
-    <a class="close" href="#${boardOnly ? 'end-' : ''}card-${number}" aria-label="Close panel and return to card">×</a>${endClose}
+    <a class="close" href="#${closeTarget ?? ((boardOnly ? 'end-' : '') + 'card-' + number)}" aria-label="Close panel and return to card">×</a>${endClose}${copyCloses}
     ${checkMark(card.check.checked)}<h2 id="name-${number}">${text(card.title)}</h2>
     <p class="file">${text(card.file)}</p>
     <section><h3>What the agent says it does</h3><p>${text(card.description)}</p></section>
@@ -92,52 +98,61 @@ function scrollingSections(part, pages, overview, panels, checks, hand) {
   const boardRefs = board ? [...board.people, board.screen.caption, ...board.screen.columns.flatMap(c => c.items),
     board.brainCaption, ...board.side, ...board.data, board.dataCaption, ...board.written, ...board.numbers].filter(Boolean) : [];
   const compactItems = new Set([...boardRefs, ...(graph?.nodes.map(n => n.id) ?? [])].map(ref => catalog.get(ref).item));
-  let nextBoardIndex = cardIndex;
-  function boxAt(index, title, description, proof, cssClass, innerHtml, item) {
-    nextBoardIndex = Math.max(nextBoardIndex,index + 1);
-    const check = checks.card(index + 1, title, description || title, proof);
-    const hasEndCopy = compactItems.has(item);
-    if (hasEndCopy) {
-      originals.set(item, { title, checked: check.checked, description: description || proof.file, panelId: 'panel-' + (index + 1) });
-    }
-    panels.push(panel({ ...proof, check, title, description: description || title }, index, hasEndCopy));
-    const words = innerHtml ?? `<span class="box-title">${text(title)}</span>${
-      description ? `<span class="box-description">${text(description)}</span>` : ''}`;
-    return `<a class="${cssClass}" id="card-${index + 1}" href="#panel-${index + 1}">${words}${checkMark(check.checked)}</a>`;
+  const details = [];
+  const returns = new Map();
+  const copies = new Map();
+  function register(index, item, title, description, boardOnly = false) {
+    const number = index + 1;
+    const check = checks.card(number, title, description || title, item.proof);
+    originals.set(item, { ...item, title, description: description || item.proof.file, number, checked: check.checked, panelId: 'panel-' + number });
+    details.push({ index, item, title, description: description || title, check, boardOnly });
   }
   const overviewSummary = part.cards.some(card => card.status === 'found')
     ? 'The parts found in the code. Select a card with a file to see its lines.'
     : 'The parts checked in this project.';
   const sections = [[part.name, overviewSummary, overview]];
-  // Finish numbering the original cards before inserting any requested pages.
-  const partDrawings = new Map();
   for (const [kind] of shapes) {
-    if (pages[kind]) {
-      partDrawings.set(kind, renderShape(kind, pages[kind], (...args) => boxAt(cardIndex++, ...args), hand));
+    if (pages[kind]) registerPart(kind, pages[kind], (item, title, words) => register(cardIndex++, item, title, words));
+  }
+  // The original deeper pages interleave their numbers. Keep that numbering
+  // and the End to end cards that follow them unchanged.
+  let nextBoardIndex = cardIndex;
+  const deeperDrawings = new Map();
+  for (const [offset, [kind]] of shapes.entries()) {
+    if (!pages.deeper?.[kind]) continue;
+    let index = cardIndex + offset;
+    deeperDrawings.set(kind, functionGroups(pages.deeper[kind], item => {
+      register(index, item, item.name, item.description);
+      const { number, checked } = originals.get(item);
+      nextBoardIndex = Math.max(nextBoardIndex, index + 1);
+      index += shapes.length;
+      return `<a class="shape-box" id="card-${number}" href="#panel-${number}"><span class="box-title">${text(item.name)}</span><span class="box-description">${text(item.description)}</span>${checkMark(checked)}</a>`;
+    }));
+  }
+  for (const card of board?.cards ?? []) {
+    register(nextBoardIndex++, card, card.title, boardDescription(card), true);
+    // End to end's optional quiet lines and tags are part of its own drawing.
+    originals.get(card).description = boardDescription(card);
+  }
+  for (const [offset, [kind, name, summary]] of shapes.entries()) {
+    if (!pages[kind]) continue;
+    const options = pages.boards?.[kind] ?? {};
+    const extra = options.extra ?? [];
+    // Separate number space for new evidence: opening another part deeper or
+    // editing a different board cannot renumber the reader's agreements.
+    extra.forEach((item, i) => register(100000 + offset * 100 + i, item, item.title, item.description));
+    const context = boardContext(originals, returns, hand, copies, html => panels.push(html));
+    const draw = kind === 'frontend' || kind === 'database' ? renderGraphBoard : renderLaneBoard;
+    sections.push([name, summary, draw(kind, pages[kind], options, context)]);
+    context.checkExtras(extra);
+    if (deeperDrawings.has(kind)) {
+      sections.push([name + ' · deeper', "Opened on request: the functions that do this part's work, file by file.", deeperDrawings.get(kind)]);
     }
   }
-  for (const [partIndex, [kind, name, summary]] of shapes.entries()) {
-    if (!partDrawings.has(kind)) continue;
-    sections.push([name, summary, partDrawings.get(kind)]);
-    if (pages.deeper?.[kind]) {
-      // Each part has its own sequence, independent of other opened parts.
-      let nextIndex = cardIndex + partIndex;
-      const drawing = functionGroups(pages.deeper[kind], ({ name, description, proof }) => {
-        const card = boxAt(nextIndex, name, description, proof, 'shape-box');
-        nextIndex += shapes.length;
-        return card;
-      });
-      sections.push([name + ' · deeper', "Opened on request: the functions that do this part's work, file by file.", drawing]);
-    }
+  for (const {index, item, title, description, check, boardOnly} of details) {
+    panels.push(panel({ ...item.proof, title, description, check }, index, compactItems.has(item) || boardOnly, boardOnly, returns.get(item), copies.get(item)));
   }
-  if (pages.endToEnd) {
-    for (const card of board?.cards ?? []) {
-      const index = nextBoardIndex++;
-      const description = boardDescription(card);
-      const check = checks.card(index+1,card.title,description,card.proof);
-      originals.set(card,{...card,description,checked:check.checked,panelId:'panel-'+(index+1)});
-      panels.push(panel({...card.proof,check,title:card.title,description},index,true,true));
-    }
+  if (graph) {
     const original = id => originals.get(catalog.get(id).item);
     const drawing = board ? renderBoard(graph,original,hand) : renderEnd(graph,original,hand);
     sections.push(['End to end', 'Follow a request from the person who starts it to its result.', drawing, ' end-page']);
@@ -191,11 +206,16 @@ export async function renderPage({ project, part, pages }, version, agreed = [],
   const styles = ['scrolling.css', 'page-shapes.css'];
   if (pages?.frontend) styles.push('frontend.css');
   if (pages?.backend) styles.push('backend.css');
-  if (pages?.endToEnd) styles.push('end.css');
-  if (pages?.endToEnd?.board) styles.push('board.css');
+  if (pages) styles.push('end.css', 'board.css');
   if (pages?.deeper && Object.keys(pages.deeper).length > 0) styles.push('deeper.css');
   const scrollCss = pages ? (await Promise.all(styles.map(file =>
     readFile(new URL(file, import.meta.url), 'utf8')))).join('\n') : '';
+  const boardStyles = [];
+  if (pages && shapes.some(([kind]) => pages[kind])) boardStyles.push('part-board.css');
+  if (pages?.backend || pages?.api || pages?.keys) boardStyles.push('lane-board.css');
+  if (pages?.frontend || pages?.database) boardStyles.push('graph-boards.css');
+  const boardCss = (await Promise.all(boardStyles.map(file =>
+    readFile(new URL(file, import.meta.url), 'utf8')))).join('\n');
   return `<!doctype html>
 <html lang="en"${classes ? ` class="${classes}"` : ''}>
 <head>
@@ -208,7 +228,7 @@ export async function renderPage({ project, part, pages }, version, agreed = [],
       src: url(data:font/${hand ? 'ttf' : 'woff2'};base64,${font}) format('${hand ? 'truetype' : 'woff2'}');
       font-weight: ${hand ? '400' : '100 900'};
     }
-    ${css}${overviewCss}${scrollCss}${checkCss}${lookCss}${controlsCss}${hand ? handInkCss + handCss + handTypeCss + handRoutedCss : ''}
+    ${css}${overviewCss}${scrollCss}${checkCss}${lookCss}${controlsCss}${hand ? handInkCss + handCss + handTypeCss + handRoutedCss : ''}${boardCss}
   </style>
 </head>
 <body>

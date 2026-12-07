@@ -74,8 +74,8 @@ function inspect(frame) {
   words('.panel:target .file', '.panel:target');
   words('.panel:target .line-number', '.panel:target pre');
   one('.panel:target .close').click();
-  words('.back-answer.yes');
-  words('.back-answer.no');
+  words('.lane-across b');
+  words('.lane-drop b');
   const expected = frame.getAttribute('src').startsWith('light') ? '238,240,240' : '14,16,17';
   if (page.join(',') !== expected) throw Error('Wrong palette on ' + frame.src);
 

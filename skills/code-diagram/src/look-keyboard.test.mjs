@@ -73,11 +73,11 @@ async function checkAppearance(page, look) {
     width: innerWidth, actual: document.querySelector('main').scrollWidth,
     pageWidth: document.documentElement.scrollWidth,
     fonts: [...document.fonts].map(f => [f.family.replace(/['"]/g,''), f.status]),
-    used: ['body', '.card-title', '.box-title', '.fe-arrow-words', '.end-filter span', '.end-title'].map(s =>
+    used: ['body', '.card-title', '.lane-node .part-title', '.gb-mark .part-title', '.end-filter span', '.end-title'].map(s =>
       getComputedStyle(document.querySelector(s)).fontFamily.split(',')[0].replace(/['"]/g,'').trim()),
     scripts: document.scripts.length,
     missingCards: document.querySelectorAll('.card.missing').length,
-    sourceProofs: document.querySelectorAll('a.fe-arrow-proof').length,
+    sourceProofs: document.querySelectorAll('#part-frontend .gb-mark a').length,
     compactCards: document.querySelectorAll('a.end-card').length,
     openers: [...document.querySelectorAll('main a')].map(a => a.id)
   })`);
@@ -88,12 +88,14 @@ async function checkAppearance(page, look) {
   assert.deepEqual(new Set(info.used), new Set([expected]));
   assert.ok(info.missingCards > 0 && info.sourceProofs > 0 && info.compactCards > 0);
   const { root } = await page.send('DOM.getDocument');
-  for (const selector of ['.card-title', '.fe-arrow-words', '.end-title']) {
+  for (const selector of ['.card-title', '.gb-mark .part-title', '.end-title']) {
     const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector });
     const { fonts } = await page.send('CSS.getPlatformFontsForNode', { nodeId });
     assert.ok(fonts.some(font => font.isCustomFont && font.glyphCount > 0 && font.familyName.includes(expected)),
       selector + ' painted using ' + expected);
   }
+  assert.ok(info.openers.every(Boolean), 'each proof link has its own return target');
+  assert.equal(new Set(info.openers).size, info.openers.length, 'return targets are unique');
   return info.openers;
 }
 
@@ -103,11 +105,24 @@ async function walkDiagram(page, look, openers) {
   const expectedFont = look.style === 'by-hand' ? 'Patrick Hand' : 'Outfit';
   const seen = new Set();
   let filtered = false;
-  for (let i = 0; i < openers.length + 10 && seen.size !== openers.length; i++) {
+  const partFilters = new Set();
+  for (let i = 0; i < openers.length + 25 && seen.size !== openers.length; i++) {
     await page.key('Tab');
     const active = await focus();
     if (active.filename) {
       assert.equal(active.ring, ring, 'look control focus');
+      continue;
+    }
+    if (/^part-(frontend|backend)-all$/u.test(active.id)) {
+      assert.equal(active.ring, ring);
+      await page.key('ArrowRight');
+      const next = await focus();
+      assert.equal(next.ring, ring);
+      assert.notEqual(next.id, active.id);
+      assert.ok(await page.read('document.activeElement.checked'));
+      await page.key('ArrowLeft');
+      assert.equal((await focus()).id, active.id);
+      partFilters.add(active.id);
       continue;
     }
     if (active.id === 'end-all') {
@@ -160,6 +175,7 @@ async function walkDiagram(page, look, openers) {
   }
   assert.deepEqual(seen, new Set(openers));
   assert.ok(filtered);
+  assert.deepEqual(partFilters, new Set(['part-frontend-all','part-backend-all']));
 }
 
 test('the same list produces identical hand files on a second build', async t => {

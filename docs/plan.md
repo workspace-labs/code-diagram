@@ -1,5 +1,5 @@
 # Plan: code-diagram
-> v3 · Approved 2026-12-07
+> v4 · Approved 2026-12-08
 
 ## How to read it
 Steps run in order. Status: not started · ⛔ waits for a TBD choice · ◐ built, waiting for your check · ✅ checked by you.
@@ -40,14 +40,16 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 
 ### Step 5: Every part on its own page
 - **Covers:** M4, DESIGN.md: Pieces
-- **How we know it works:** SmartRoute's diagram is one HTML file with a page for each part the project really has (such as the Frontend, the Backend, the API, the Database, and Keys and secrets), in the page shapes approved in the samples. Scroll from the first page to the last with no page button to press. On the Keys page every key shows its name and where it lives, never its letters. Click three cards on three different pages: each opens its panel with the real lines.
+- **How we know it works:** SmartRoute's diagram is one HTML file with a page for each part the project really has (such as the Frontend, the Backend, the API, the Database, and Keys and secrets). Each part page is one composed board: a key and the path buttons on top, a large frame with the map, a side column, a band for what is not on the map, and a counts line. In SmartRoute's diagram each board fits one screen on a computer. Scroll from the first page to the last with no page button to press. On the Keys page every key shows its name and where it lives, never its letters. Click three cards on three different pages: each opens its panel with the real lines. Every box the earlier pages had can still be opened.
+  - Changed 2026-12-08: in the page shapes approved in the samples → each part page is one composed board that fits one screen, with every earlier box still reachable, because Mohammad found the long pages too much to scroll and approved the boards.
   - Changed 2026-12-07: the clinic's diagram with five named pages → SmartRoute's diagram with a page for each part it really has, because the clinic is removed and SmartRoute's own parts decide the pages.
 - **Built:** One scrolling file shows the overview, linked screens, shared pieces and page addresses, named server paths with decisions, stops and outcomes, API doors, database sheets and links, and keys and their uses. Each box and screen arrow opens its source lines. Faded parts skip their page.
 - **Status:** ✅ checked 2026-12-07
 
 ### Step 6: End to end, the last page
 - **Covers:** M4
-- **How we know it works:** The last page of SmartRoute's diagram shows the whole project on one page: who uses it, the screens, the doors, the checks, where a request stops, and what is saved. The path buttons light one path and fade the rest, with no JavaScript. Every card on this page is also a card on one of the part pages, with the same file behind it.
+- **How we know it works:** The last page of SmartRoute's diagram shows the whole project on one page: who uses it, the screens, the doors, the checks, where a request stops, and what is saved. The path buttons light one path and fade the rest, with no JavaScript. Every box on this page either copies a box from a part page, with the same file behind it, or carries its own file and lines as proof.
+  - Changed 2026-12-08: every card is also a card on a part page → every box copies a part-page box or carries its own proof, because the board Mohammad approved holds boxes that are on no part page (the people, the side column, the numbers).
   - Changed 2026-12-07: the clinic's diagram → SmartRoute's diagram, because the clinic is removed.
 - **Built:** End to end follows named journeys through compact copies of the part-page boxes. Each copy opens its original source panel. The buttons show all journeys, one journey or the decisions and stops. Arrows follow existing connections or carry their own checked file and lines.
 - **Status:** ✅ checked 2026-12-07

@@ -14,7 +14,7 @@ const roles = [
   ['card file', 'a.card .file'], ['proof mark', 'a.card .check-mark.checked', 'CHECKED'],
   ['count pill', '.check-count', 'CHECKED'], ['page number', '.page-number', '8'],
   ['date', '#diagram-stamp'], ['heading', '.page-heading h2'], ['page summary', '.page-summary'],
-  ['question', '.shape-question .box-title'], ['stop', '.shape-refusal .box-title'],
+  ['question', '.part-question .part-title'], ['stop', '.part-stop .part-title'],
   ['compact name', '.end-title'], ['compact sentence', '.end-caption'], ['path button', '.end-filter span'],
   ['panel name', '.panel:target h2'], ['panel prose', '.panel:target section p'],
   // Round and shouldered lowercase letters can be shorter even when x matches.
@@ -27,10 +27,10 @@ function placeLetters(roles) {
   // These normal-length labels should fit the routed Backend slots without
   // being clamped, clipped by the card, or painted over the next label.
   if (document.documentElement.classList.contains('by-hand')) {
-    for (const card of document.querySelectorAll('.back-card')) {
+    for (const card of document.querySelectorAll('.lm-backend .lane-node .part-card')) {
       const box = card.getBoundingClientRect();
       let previousBottom = box.top;
-      const labels = [...card.querySelectorAll('.box-title,.box-description,.check-mark')];
+      const labels = [...card.querySelectorAll('.part-title,.part-quiet')];
       labels.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
       for (const label of labels) {
         const bounds = label.getBoundingClientRect();

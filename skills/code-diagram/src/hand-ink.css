@@ -1,7 +1,7 @@
 /* Paint only the ink layer. The original HTML lays out text, receives focus,
    provides hit areas and keeps its solid surface and accessible names. */
 .by-hand .shape-box, .by-hand .check-strip { position: relative; }
-.by-hand :is(.card, .shape-box, .sheet-card, .check-strip, .panel, .end-card) {
+.by-hand :is(.card, .shape-box, .sheet-card, .check-strip, .panel, .gb-columns, .end-card) {
   --frame: var(--pen-card);
   --frame-color: var(--line);
   border-color: transparent;
@@ -29,11 +29,17 @@
 @supports (-webkit-mask-box-image-source: none) {
   .by-hand .card::before, .by-hand .shape-box:not(.shape-open,.shape-question,.shape-refusal)::before,
   .by-hand .sheet-card::before, .by-hand .check-strip::before, .by-hand .panel::before,
-  .by-hand .end-card:not(.end-check,.end-stop)::after {
+  .by-hand .gb-columns:target::before, .by-hand .end-card:not(.end-check,.end-stop)::after {
     mask: none;
     -webkit-mask-box-image: var(--frame) 18 fill / 18px / 0 stretch;
   }
 }
+
+/* Scroll the sheet contents inside their stationary pen frame. */
+.by-hand .gb-columns:target { display: flex; flex-direction: column; overflow: clip; padding: 0; }
+.by-hand .gb-columns:target::before { z-index: 1; }
+.by-hand .gb-columns-scroll { position: relative; overflow: auto; padding: 20px; }
+.by-hand .gb-columns-scroll > h4 { margin: 12px 0 4px; }
 
 /* Frontend and database wires occupy separate grid tracks. Give their ink a
    few pixels of paint area while leaving every track and endpoint in place. */

@@ -65,7 +65,8 @@ function verifyPanelLinks(html) {
     assert.ok(href.startsWith('#') && ids.includes(href.slice(1)), href);
   }
   for (const [, n, contents] of html.matchAll(/<aside class="panel" id="panel-(\d+)"[^>]*>([\s\S]*?)<\/aside>/gu)) {
-    assert.ok(contents.includes(`href="#card-${n}"`));
+    const back = contents.match(/class="close" href="#([^"]+)"/u)?.[1];
+    assert.ok(ids.includes(back), 'panel ' + n + ' has a reachable return');
     assert.ok(contents.includes(proof.file) && contents.includes('class="source-line"'));
   }
 }
@@ -77,10 +78,10 @@ test('tiny pages follow the overview in order and every fact opens real lines', 
   for (let n = 1; n <= 4; n++) {
     assert.ok(html.includes(`>${n} of 4${n < 4 ? ' · scroll down for the next' : ''}<`));
   }
-  for (const label of ['WHO KNOCKS', 'THE DOOR', 'CHECK', 'COMES BACK', 'REFUSED WITH',
+  for (const label of ['WHO KNOCKS', 'THE DOOR', 'CHECK', 'COMES BACK', 'STOPS HERE',
     'SHEET', 'THE KEY', 'WHERE IT LIVES', 'WHO USES IT']) assert.ok(html.toUpperCase().includes(label), label);
   assert.match(html, /2<\/span><code>apply the shade<\/code>/u);
-  assert.doesNotMatch(html, /<script\b|<button\b|<input\b|(?:src|href)="https?:/iu);
+  assert.doesNotMatch(html, /<script\b|<button\b|(?:src|href)="https?:/iu);
   verifyPanelLinks(html);
 });
 
@@ -97,7 +98,8 @@ test('thirty doors, fifteen linked sheets of twenty-five columns, and thirty key
   const html = await draw(t, scrolling({ api: Array.from({ length: 30 }, (_, i) => door(i)),
     database: { sheets, links }, keys: Array.from({ length: 30 }, (_, i) => key(i)) }));
   const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/u)[1];
-  for (const label of ['GET /paint/29', 'Palette 14', 'tint_24', 'Mix 13 feeds the next palette', 'PAINT_KEY_29']) {
+  assert.match(html, /class="gb-column-list"[\s\S]+?tint_24/u);
+  for (const label of ['GET /paint/29', 'Palette 14', 'Mix 13 feeds the next palette', 'PAINT_KEY_29']) {
     assert.ok(main.includes(label), label);
   }
   verifyPanelLinks(html);
@@ -125,12 +127,13 @@ test('both earlier list formats match the approved Dark Clean body apart from th
   }
 });
 
-test('the earlier scrolling format still draws the approved Dark Clean content', async t => {
+test('the earlier scrolling format draws its three boards with working proof links', async t => {
   const list = { project: 'Paint', overview: overview(partNames), pages: {
     keys: [key(0)], api: [door(1)], database: { sheets: [sheet(0, 1)], links: [] },
   } };
   const html = await draw(t, list);
-  assert.equal(earlierHtmlHash(html), '6285541c1f9dea6add9446d30b5931a6ecfdca214e9e4f057fa0a20583f27e6b');
+  assert.deepEqual([...html.matchAll(/class="part-board" id="part-([a-z]+)"/gu)].map(m => m[1]), ['api', 'database', 'keys']);
+  verifyPanelLinks(html);
 });
 
 test('all five detail pages follow the overview in reading order, regardless of list order', async t => {
@@ -142,11 +145,6 @@ test('all five detail pages follow the overview in reading order, regardless of 
   const pages = { keys: [key(0)], backend, database: { sheets: [sheet(0, 1)], links: [] }, frontend, api: [door(1)] };
   for (const included of [pages, { backend, keys: pages.keys }, { frontend }]) {
     const html = await draw(t, scrolling(included));
-    if (included === pages) {
-      // Six-page content from the approved 17e9a1c renderer.
-      assert.equal(earlierHtmlHash(html),
-        '159fed6da61720d45b48270e2488aec72fc9dd5bac3aff169f1675972cb277ca');
-    }
     const expected = ['What this project has', ...partNames.filter(part => Object.keys(included).some(k => pageNames[k] === part))];
     const names = [...html.matchAll(/<h2 id="page-\d+">([^<]+)<\/h2>/gu)].map(m => m[1]);
     assert.deepEqual(names, expected);

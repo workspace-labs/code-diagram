@@ -23,14 +23,14 @@ async function setup(t) {
   return frontend => readDiagram(folder, { project: 'Colours', overview: { cards }, pages: { frontend } });
 }
 
-test('one screen without links draws three bands and its own proof', async t => {
+test('one screen without links opens from the band with its own proof', async t => {
   const read = await setup(t);
   const html = await renderPage(await read(small()));
-  const bands = [...html.matchAll(/<section class="fe-band"><h3>([^<]*)<\/h3>/gu)].map(m => m[1]);
-  assert.deepEqual(bands, ['The screens, and which opens which', 'Shared pieces', 'The pages']);
-  assert.match(html, /class="shape-box fe-screen"[^>]+href="#panel-\d+"/u);
+  assert.match(html, /<h3>The screens<\/h3>/u);
+  assert.match(html, /<h3>More pages<\/h3>/u);
+  assert.doesNotMatch(html, /<aside class="part-side"|<fieldset class="part-filters/u);
+  assert.match(html, /class="part-card part-screen"[^>]*href="#panel-\d+"/u);
   assert.match(html, /<code>First screen<\/code>/u);
-  assert.doesNotMatch(html, /class="fe-wire /u);
 });
 
 test('arrows have independent evidence; long labels and addresses remain complete in panels', async t => {
@@ -46,12 +46,10 @@ test('arrows have independent evidence; long labels and addresses remain complet
   const model = await read(frontend);
   const html = await renderPage(model);
   const main = html.match(/<main[^>]*>([\s\S]*?)<\/main>/u)[1];
-  assert.ok(main.indexOf('>First</span>') < main.indexOf('>Third</span>'));
-  assert.ok(main.indexOf('>/start<') < main.indexOf('>/colour/'));
-  assert.equal([...main.matchAll(/class="fe-arrow-proof"/gu)].length, 3);
-  assert.equal([...main.matchAll(/class="fe-page"/gu)].length, 2);
-  assert.equal([...main.matchAll(/class="shape-box fe-shared"/gu)].length, 1);
-  const panelId = main.match(/class="fe-arrow-proof" id="[^"]+" href="#([^"]+)"/u)[1];
+  assert.equal([...main.matchAll(/class="part-card part-connection gb-link"/gu)].length, 3);
+  assert.equal([...main.matchAll(/class="part-card part-address gb-address"/gu)].length, 2);
+  assert.match(main, /<aside class="part-side">[\s\S]*?Title bar/u);
+  const panelId = main.match(/class="part-card part-connection gb-link"[^>]*href="#([^"]+)"[^>]*><strong[^>]*>&lt;open&gt;/u)[1];
   const panel = html.split('id="' + panelId + '"')[1].split('</aside>')[0];
   assert.ok(panel.includes(label.replace('<open>', '&lt;open&gt;')));
   assert.ok(panel.includes('>First → Third<'));
@@ -66,7 +64,7 @@ test('forty connected screens draw in each layout; wires stay in their own colum
   const arrows = screens.slice(1).map((s, i) => link(screens[i].id, s.id));
   const model = await read({ screens, arrows, shared: [], pages: screens.map(s => ({ ...card(s.title), address: '/' + s.id })) });
   const html = await renderPage(model);
-  assert.equal([...html.matchAll(/class="shape-box fe-screen"/gu)].length, 40);
+  assert.equal([...html.matchAll(/class="part-card part-screen gb-screen-with-address"/gu)].length, 40);
   const [group] = frontendGroups(model.pages.frontend);
   for (const plan of [group.wide, group.narrow]) {
     assert.equal(plan.nodes.size, 40);

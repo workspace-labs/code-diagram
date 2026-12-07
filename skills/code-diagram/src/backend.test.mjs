@@ -32,10 +32,10 @@ async function fixture(t) {
 test('one small request draws only its named path, step and end, with copied source', async t => {
   const { read } = await fixture(t);
   const html = await renderPage(await read(tiny()));
-  assert.match(html, /<h3 class="back-name"[^>]*>Save one</u);
-  assert.match(html, /class="shape-box back-card back-step"/u);
-  assert.match(html, /class="shape-box back-card back-end"/u);
-  assert.doesNotMatch(html, /class="shape-box back-card shape-(?:refusal|question)"/u);
+  assert.match(html, /<h4 class="lane-heading"[^>]*>Save one</u);
+  assert.match(html, /class="part-card part-step"/u);
+  assert.match(html, /class="part-card part-result"/u);
+  assert.doesNotMatch(html, /class="part-card part-(?:stop|question)"/u);
   assert.match(html, /<code>receive work<\/code>/u);
   assert.match(html, /<code>write record<\/code>/u);
 });
@@ -48,9 +48,14 @@ test('two paths join one real decision, drop to its stop and finish at both ends
   const model = await read(input);
   const html = await renderPage(model);
   assert.ok(!html.includes(letters));
-  assert.equal(html.match(/class="shape-box back-card shape-question"/gu).length, 1);
-  assert.equal(html.match(/class="shape-box back-card shape-refusal"/gu).length, 1);
-  assert.equal(html.match(/class="shape-box back-card back-end"/gu).length, 2);
+  // The shared question appears in each path/result lane. All of its copies
+  // open a single original proof, as do the stops and the two distinct ends.
+  function targets(kind) {
+    return new Set(Array.from(html.matchAll(new RegExp('<a class="part-card part-' + kind + '"[^>]+href="#panel-(\\d+)"', 'g')), m => m[1]));
+  }
+  assert.equal(targets('question').size, 1);
+  assert.equal(targets('stop').size, 1);
+  assert.equal(targets('result').size, 2);
   assert.match(html, /<code>return full<\/code>/u);
   const [group] = backendGroups(model.pages.backend);
   const gate = group.slots.find(slot => slot.node.question);
@@ -90,7 +95,7 @@ test('twelve long paths can converge at one decision without crossing a box', as
   assert.equal(group.slots.length, 86);
   assertClear(group, 'wide');
   assertClear(group, 'narrow');
-  assert.equal((await renderPage(model)).match(/<h3 class="back-name"/gu).length, 12);
+  assert.equal((await renderPage(model)).match(/<h4 class="lane-heading"/gu).length, 12);
 });
 
 test('invalid proof, paths without ends, dangling, repeated and ambiguous routes give numbered reasons', async t => {

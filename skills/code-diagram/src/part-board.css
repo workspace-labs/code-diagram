@@ -1,0 +1,171 @@
+/* The same compact plate holds every part. Its map owns its internal grid. */
+.diagram-page:has(> .part-board) { padding-block:24px; }
+.diagram-page:has(> .part-board) .page-heading { margin-bottom:16px; }
+.part-board {
+  width:100%; max-width:1300px; margin-inline:auto; min-width:0;
+  display:grid; gap:8px; align-items:start;
+  --box-edge:var(--line);
+}
+.part-tools { display:flex; justify-content:space-between; align-items:center; gap:8px 16px; flex-wrap:wrap; }
+.part-middle { display:grid; align-items:start; gap:16px; min-width:0; }
+.part-middle:has(> .part-side) { grid-template-columns:minmax(0,1fr) 250px; }
+.part-board .board-frame { position:relative; padding:8px 16px; }
+.part-main {
+  min-width:0;
+  background:radial-gradient(circle,var(--line) .65px,transparent .95px) 0 0 / 19px 19px,var(--surface);
+}
+.part-main > h3,.part-band > h3,.part-board .board-heading h3 {
+  display:inline; margin:0; font-size:16px; line-height:1.35; font-weight:600;
+}
+.part-main > p,.part-band > p { display:inline; margin-inline-start:6px; }
+.part-main > p,.part-band > p,.part-board .board-heading p {
+  color:var(--quiet); font-size:12.5px; line-height:1.4;
+}
+.part-side,.part-cards { display:grid; gap:8px; min-width:0; }
+.part-side > h3,.part-key > b,.part-counts > b {
+  font-size:10.5px; line-height:1.25; font-weight:500; letter-spacing:.10em; text-transform:uppercase; color:var(--quiet);
+}
+.part-side > h3 { margin:3px 0 0; }
+.part-band .part-cards { grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); margin-top:8px; }
+.part-board[data-kind="database"] .part-band .part-cards { grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); }
+.part-board[data-kind="frontend"] .part-band .part-cards { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.part-card {
+  --box-edge:var(--line); --box-face:var(--surface);
+  position:relative; display:flex; flex-direction:column; justify-content:center; gap:2px; min-width:0;
+  border:1px solid var(--box-edge); border-radius:14px; padding:7px 16px 7px 12px;
+  font-size:12.5px; line-height:1.24; overflow-wrap:anywhere; color:var(--part-ink,var(--text));
+  text-decoration:none; background:var(--box-face);
+}
+.part-title { display:block; color:inherit; font-size:inherit; font-weight:600; text-decoration:none; }
+.part-quiet { display:block; color:var(--quiet); font-size:11.5px; font-weight:400; }
+.part-title,.part-quiet { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.part-quiet { white-space:nowrap; }
+.part-board a.part-quiet:hover,.part-board .part-title:is(a):hover { text-decoration:underline; }
+.part-side .part-card { min-height:52px; padding:9px 16px; }
+.part-side .part-quiet { white-space:normal; }
+.part-tag {
+  align-self:flex-start; position:absolute; top:8px; right:8px; max-width:34%; border-radius:99px;
+  padding:2px 7px; background:var(--quiet); color:var(--on-main); font-size:9px; line-height:1.2;
+  font-weight:600; text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.part-card:has(.part-tag) .part-title { padding-right:36%; }
+.part-card:is(.part-key,.part-result,[data-kind="key"],[data-kind="result"]) { --box-edge:var(--quiet); border-width:2px; }
+.part-card:is(.part-open,[data-kind="open"]) { --box-edge:var(--quiet); border:1.5px dashed var(--box-edge); text-align:center; }
+.part-card:is(.part-stop,[data-kind="stop"]) {
+  --box-edge:var(--color-error); --box-face:color-mix(in srgb,var(--color-error) 9%,var(--surface));
+  border-radius:999px; text-align:center; padding-inline:20px;
+}
+.part-card:is(.part-question,[data-kind="question"]) {
+  --box-edge:var(--text); text-align:center; isolation:isolate;
+  background:transparent; border:0; border-radius:0; padding-inline:20px;
+}
+/* Keep the focus ring outside the six sides. Clip only the two ink layers. */
+.part-card:is(.part-question,[data-kind="question"])::before,
+.part-card:is(.part-question,[data-kind="question"])::after {
+  content:''; position:absolute; pointer-events:none; z-index:-1; inset:0; background:var(--box-edge);
+  clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%);
+}
+.part-card:is(.part-question,[data-kind="question"])::after { inset:1.35px; background:var(--surface); }
+.part-card:is(.part-question,.part-stop,[data-kind="question"],[data-kind="stop"]) .board-dot { right:14%; bottom:5px; }
+.part-board .part-card:hover { --box-edge:var(--route); }
+.part-board a:focus-visible { z-index:2; outline:2px solid var(--route); outline-offset:2px; }
+.part-board .board-dot { bottom:7px; right:8px; pointer-events:none; }
+
+.part-tools .part-key,.part-counts {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px;
+  font-size:12.5px; line-height:1.4;
+}
+.part-tools .part-key { padding:6px 12px; gap:4px 8px; }
+.part-board .part-counts { padding-block:6px; }
+.part-tools .part-key > span,.part-tools .part-key li { display:inline-flex; align-items:center; gap:6px; }
+.part-symbol {
+  display:inline-block; flex:none; width:16px; height:11px; border:1px solid var(--quiet); border-radius:3px;
+}
+.part-symbol:is(.symbol-on,.symbol-no,.symbol-line,.symbol-arrow,.symbol-link) {
+  height:1.5px; width:18px; border:0; border-radius:0; background:var(--route);
+}
+.part-symbol.symbol-no { background:var(--color-error); }
+.part-symbol:is(.symbol-check,.symbol-question) {
+  background:var(--text); border:0; clip-path:polygon(22% 0,78% 0,100% 50%,78% 100%,22% 100%,0 50%);
+}
+.part-symbol:is(.symbol-result,.symbol-key) { border-width:2px; }
+.part-symbol.symbol-stop { border-color:var(--color-error); border-radius:99px; background:color-mix(in srgb,var(--color-error) 10%,var(--surface)); }
+.part-symbol.symbol-open { border-style:dashed; }
+.part-symbol:is(.symbol-checked,.symbol-found,.symbol-found-only) {
+  width:7px; height:7px; border:1px solid var(--quiet); border-radius:50%; background:var(--surface);
+}
+.part-symbol.symbol-checked { border-color:var(--color-works); background:var(--color-works); }
+.part-filters { margin:0; border:0; padding:0; display:flex; gap:6px; flex-wrap:wrap; }
+.part-filters label { position:relative; max-width:100%; }
+.part-filters input { position:absolute; opacity:0; width:1px; height:1px; }
+.part-filters label > span {
+  display:block; padding:6px 12px; font-size:12.5px; border:1px solid var(--line);
+  border-radius:99px; color:var(--quiet); line-height:1.4; overflow-wrap:anywhere; cursor:pointer;
+}
+.by-hand .part-filters label > span { font-family:inherit; font-size:15px; }
+.part-filters :checked + span { background:var(--route); border-color:var(--route); color:var(--on-main); }
+.part-filters :focus-visible + span { outline:2px solid var(--route); outline-offset:2px; }
+
+/* Use one pen impression at each corner. Nine slices keep large frames from
+   enlarging those corners, while a hexagon and a pill need their whole shape. */
+.by-hand .part-board :is(.board-frame,.part-card) { border-color:transparent; }
+.by-hand .part-board :is(.board-frame,.part-card)::before {
+  content:''; position:absolute; pointer-events:none; inset:-2px; background:var(--box-edge,var(--line));
+  mask:var(--pen-card) center / 100% 100% no-repeat;
+}
+@supports (-webkit-mask-box-image-source:none) {
+  .by-hand .part-board :is(.board-frame,.part-card)::before {
+    mask:none; -webkit-mask-box-image:var(--pen-card) 18 fill / 18px / 0 stretch;
+  }
+  .by-hand .part-board :is(.part-tools .part-key,.part-counts)::before { -webkit-mask-box-image-width:11px; }
+}
+.by-hand .part-board .part-card:is(.part-open,[data-kind="open"])::before {
+  -webkit-mask-box-image:none; mask:var(--pen-missing) center / 100% 100% no-repeat;
+}
+.by-hand .part-board .part-card:is(.part-stop,[data-kind="stop"])::before {
+  -webkit-mask-box-image:none; mask:var(--pen-pill) center / 100% 100% no-repeat;
+}
+.by-hand .part-board .part-card:is(.part-question,[data-kind="question"])::before {
+  z-index:-1; background:var(--surface); inset:0; mask:none; -webkit-mask-box-image:none;
+}
+.by-hand .part-board .part-card:is(.part-question,[data-kind="question"])::after {
+  inset:-1px; z-index:-1; background:var(--box-edge); clip-path:none; mask:var(--pen-question) center / 100% 100% no-repeat;
+}
+
+@media (max-width:1050px) {
+  .part-middle:has(> .part-side) { grid-template-columns:minmax(0,1fr); }
+  .part-side .part-cards { grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); }
+  .part-board[data-kind="frontend"] .part-band .part-cards { grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); }
+}
+@media (max-width:720px) {
+  .part-board .board-frame { padding:12px; }
+  .part-board .part-tools { align-items:flex-start; }
+  .part-filters label { display:flex; align-items:center; min-height:44px; }
+  .part-side .part-cards,.part-board .part-band .part-cards { grid-template-columns:minmax(0,1fr); }
+  .part-main > p,.part-band > p { display:block; margin:4px 0 0; }
+  .part-board .part-card { min-height:44px; }
+  .part-board .part-quiet { white-space:normal; }
+}
+
+.part-tools .part-key ul {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; margin:0; padding:0; list-style:none;
+}
+.part-counts > span + span::before { content:'·'; margin-right:12px; color:var(--quiet); }
+
+.by-hand .part-title { font-size:15px; line-height:1.35; }
+.by-hand .part-quiet { font-size:13px; }
+
+.panel:has(> .copy-close:target) { display:block; }
+.panel > .copy-close:not(:target),.panel:has(> .copy-close:target) > .close:not(:target) { display:none; }
+/* The curved corners move the dot inwards. Leave its own strip below the
+   caption so the verification mark cannot cover the last letters. */
+.part-card:is(.part-question,.part-stop):has(.part-quiet) { padding-bottom:13px; }
+
+/* Keep both tools in their own corner when space permits. Only the legend
+   entries wrap within their strip if the current font takes more room. */
+@media (min-width:1240px) {
+  .part-tools { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .part-tools .part-key { justify-self:start; flex-wrap:nowrap; }
+  .part-tools .part-filters { max-width:740px; justify-content:flex-end; }
+}
+.part-tools .part-key > b { flex:none; white-space:nowrap; }

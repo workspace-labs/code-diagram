@@ -28,7 +28,7 @@ async function fixture(t) {
     ...(i ? { noCheck: box('Open door') } : { check: box('Shade saved?'), refusal: box('Missing shade') }),
   }));
   const sheets = ['Palette', 'Shade'].map(id => ({
-    id, name: id, proof, columns: [{ name: 'name', meaning: 'Display name' }],
+    id, name: id === 'Shade' ? 'saved_palette_choices_under_a_long_sheet_name' : id, proof, columns: [{ name: 'name', meaning: 'Display name' }],
   }));
   const pages = {
     frontend: { screens, arrows: [{ from: 'home', to: 'palette', label: 'Open palette', proof: { ...proof, startLine: 2, endLine: 2 } }],
@@ -47,7 +47,7 @@ async function fixture(t) {
 }
 
 function panels(html) {
-  return [...html.matchAll(/<aside\b([^>]*)>([\s\S]*?)<\/aside>/gu)].map(([, attrs, body]) => ({
+  return [...html.matchAll(/<aside\s+(class="panel"[^>]*)>([\s\S]*?)<\/aside>/gu)].map(([, attrs, body]) => ({
     card: Number(attrs.match(/\bid="panel-(\d+)"/u)[1]),
     fingerprint: attrs.match(/\bdata-fingerprint="([a-f0-9]{64})"/u)?.[1], body,
   }));
@@ -79,10 +79,25 @@ test('all, some and no agreements reach every box, its panel, and its compact co
     const strip = html.slice(html.indexOf('</header>'), html.indexOf('<section class="diagram-page'));
     const summary = n === originals ? all : n === 0 ? none : 'A fresh agent agreed with ' + n + ' cards. The other ' + (originals - n) + ' show FILE FOUND ONLY.';
     for (const word of [n + ' OF ' + originals + ' CHECKED', summary, honesty]) assert.ok(strip.includes(word), word);
-    const links = [...html.matchAll(/<a\b([^>]*\bhref="#(?:end-)?panel-(\d+)"[^>]*)>([\s\S]*?)<\/a>/gu)];
-    assert.equal(links.filter(([, attrs]) => attrs.includes('id="card-')).length, originals);
+    const links = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gu)];
     assert.equal(links.filter(([, attrs]) => attrs.includes('data-ref=')).length, 4);
-    for (const [, attrs, number, body] of links) assertMark(body, accepted.has(Number(number)), attrs);
+    const marked = new Set();
+    for (const [, attrs, body] of links) {
+      const original = attrs.match(/\bid="card-(\d+)"/u);
+      const target = attrs.match(/\bhref="#(?:(?:end|copy)-)?panel-(\d+)(?:-\d+)?"/u);
+      if (!original && !target) continue;
+      const number = Number((original || target)[1]);
+      if (body.includes('class="board-dot ')) {
+        const mark = accepted.has(number) ? 'checked' : 'found-only';
+        assert.ok(body.includes('class="board-dot ' + mark + '"'), attrs);
+        assert.ok(body.includes('aria-label="' + (accepted.has(number) ? 'Checked' : 'File found only') + '"'), attrs);
+        marked.add(number);
+      } else if (body.includes('check-mark')) {
+        assertMark(body, accepted.has(number), attrs);
+        marked.add(number);
+      }
+    }
+    assert.deepEqual(marked, new Set(every.map(row => row.card)), 'each original proof has its mark or dot');
     for (const { card, body } of panels(html)) {
       assertMark(body, accepted.has(card), 'panel ' + card);
       const note = accepted.has(card) ? checkedNote : foundNote;
@@ -149,24 +164,42 @@ function inspect(frame) {
     });
     return { ref: card.dataset.ref, stop: card.classList.contains('end-stop'), edge, words };
   });
-  const icon = main.querySelector('.fe-info');
-  icon.scrollIntoView({ block: 'center' });
-  const circle = icon.getBoundingClientRect();
-  const hit = doc.elementFromPoint(circle.left + circle.width / 2, circle.top + circle.height / 2);
-  const arrow = icon.closest('.fe-arrow-proof');
-  hit?.click();
-  const panel = doc.querySelector(':target');
-  const info = { width: circle.width, height: circle.height,
-    radius: frame.contentWindow.getComputedStyle(icon).borderTopLeftRadius,
-    opened: panel?.id === arrow.hash.slice(1) && panel.getBoundingClientRect().height > 0 &&
-      panel.querySelector('h2')?.textContent === 'Open palette' &&
-      panel.querySelector('code')?.textContent === 'Open the palette from home.' };
+  const dots = [...main.querySelectorAll('a .board-dot')].filter(dot => dot.getClientRects().length);
+  for (const dot of dots) {
+    const rect = dot.getBoundingClientRect();
+    const link = dot.closest('a').getBoundingClientRect();
+    const paint = frame.contentWindow.getComputedStyle(dot);
+    if (rect.width < 5 || rect.height < 5 || rect.left < link.left-1 || rect.right > link.right+1 ||
+        rect.top < link.top-1 || rect.bottom > link.bottom+1 || paint.borderStyle === 'none' ||
+        dot.classList.contains('checked') !== (paint.backgroundColor === 'rgb(85, 194, 106)')) {
+      failures.push('dot on ' + dot.closest('a').outerHTML.slice(0,160));
+    }
+  }
+  for (const count of main.querySelectorAll('.gb-slot .gb-sheet .part-quiet')) {
+    const range = doc.createRange();
+    range.selectNodeContents(count);
+    const glyphs = range.getBoundingClientRect(), line = count.getBoundingClientRect();
+    if (line.height < glyphs.height - 1 || count.scrollHeight > count.clientHeight + 1) {
+      failures.push('sheet column count is clipped: ' + count.parentElement.textContent + ' (glyphs ' + glyphs.height + ', line ' + line.height + ', scroll ' + count.scrollHeight + ')');
+    }
+  }
+  const arrow = [...main.querySelectorAll('#part-frontend .gb-mark a')].find(a => a.textContent.includes('Open palette'));
+  arrow.scrollIntoView({ block:'center', inline:'center' });
+  const words = doc.createRange();
+  words.selectNodeContents(arrow.querySelector('.part-title') || arrow);
+  const rect = words.getBoundingClientRect();
+  const hit = doc.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2);
+  hit?.closest('a')?.click();
+  const panel = doc.querySelector(':target')?.closest('.panel');
+  const info = {width:rect.width, height:rect.height, opened:panel?.getBoundingClientRect().height > 0 &&
+    panel.querySelector('h2')?.textContent === 'Open palette' &&
+    panel.querySelector('code')?.textContent === 'Open the palette from home.' };
   const style = frame.contentWindow.getComputedStyle(pill);
-  return { width: frame.contentWindow.innerWidth, contentWidth: main.scrollWidth, count: marks.length,
+  return { width: frame.contentWindow.innerWidth, contentWidth: main.scrollWidth, count: marks.length, dots:dots.length,
     text: pill.textContent, colors: [style.color, style.backgroundColor], failures, info, compact };
 }
 
-test('Chrome paints readable marks and circular proof links at desktop and phone widths', {
+test('Chrome paints readable marks, dots and pressable arrow words at desktop and phone widths', {
   skip: process.env.BROWSER_BIN ? false : 'Set BROWSER_BIN to run the phone check.',
 }, async t => {
   const { folder, model } = await fixture(t);
@@ -204,16 +237,13 @@ test('Chrome paints readable marks and circular proof links at desktop and phone
     const { style, width, i } = views[index];
     assert.equal(page.width, width);
     assert.ok(page.contentWidth <= page.width);
-    assert.equal(page.count, 35);
+    assert.equal(page.count, 9); // Five overview originals and four End to end copies.
+    assert.ok(page.dots >= 20, 'all five boards paint their evidence dots');
     assert.equal(page.text, scenarios[i].length + ' OF 31 CHECKED');
     assert.ok(page.colors.includes(i === 2 ? 'rgb(85, 194, 106)' : 'rgb(154, 158, 162)'), page.colors);
     assert.deepEqual(page.failures, [], 'full mark visible on every linked box');
     const info = page.info;
-    assert.ok(info.opened, 'hitting the info circle opens the source panel for that arrow');
-    const radius = info.radius.endsWith('%') ? parseFloat(info.radius) * info.width / 100 : parseFloat(info.radius);
-    if (Math.abs(info.width - info.height) > .5 || info.width < 15 || radius < info.width / 2 - .5) {
-      cramped.push(style + ' ' + page.text + ' at ' + width + ': info ' + info.width + ' × ' + info.height + ', radius ' + info.radius);
-    }
+    assert.ok(info.opened && info.width > 1 && info.height >= 10, 'pressing visible arrow words opens their source');
     assert.equal(page.compact.length, 4);
     assert.ok(page.compact.some(box => box.stop), 'the negative branch has a compact stop');
     for (const { ref, edge, words } of page.compact) {
@@ -224,5 +254,5 @@ test('Chrome paints readable marks and circular proof links at desktop and phone
       }
     }
   }
-  assert.deepEqual(cramped, [], 'info circles and compact marks have room');
+  assert.deepEqual(cramped, [], 'compact marks have room');
 });

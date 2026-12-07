@@ -4,8 +4,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 // Chromium's debugging pipe uses NUL-terminated JSON in each direction. No
 // server, debugging port or browser automation package is needed.
-export async function chromiumPage(browserBin, profileDir) {
+export async function chromiumPage(browserBin, profileDir, { manyFragments = false } = {}) {
   const child = spawn(browserBin, [
+    // The panel audit follows hundreds of in-file links in one second. Chrome
+    // rate-limits those navigations at normal settings.
+    ...(manyFragments ? ['--disable-ipc-flooding-protection'] : []),
     '--headless', '--remote-debugging-pipe', '--disable-background-networking',
     '--disable-component-update', '--disable-extensions', '--disable-sync', '--use-mock-keychain',
     '--no-first-run', '--no-default-browser-check', '--host-resolver-rules=MAP * ~NOTFOUND',

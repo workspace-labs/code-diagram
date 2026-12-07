@@ -58,13 +58,12 @@ test('the earlier seven-page diagram preserves all content and shares its origin
   const { draw } = await fixture(t);
   const html = await draw();
   assert.equal(pageSections(html).length, 7);
-  // Reference from the approved 17e9a1c renderer. Only omit appearance
-  // rules and the alternate return link for a panel opened from End to end.
-  const body = html.slice(html.indexOf('<body>'))
-    .replace(/<style>[\s\S]*?<\/style>/gu, '')
-    .replace(/<a class="close end-close"[^>]*>×<\/a>/gu, '')
-    .replace(/href="#end-(panel-\d+)" id="end-card-\d+"/gu, 'href="#$1"');
-  assert.equal(createHash('sha256').update(body).digest('hex'), 'd82c840c240c8f73321f41b408805dc95e42bdf6dff049350a0ff412443c1da9');
+  // Recorded at 519d484. The five redesigned sections may change while the
+  // overview, End to end and every original numbered agreement stay stable.
+  const sections = pageSections(html);
+  const protectedEvidence = JSON.stringify([sections[0], sections.at(-1), entries(html)]);
+  assert.equal(createHash('sha256').update(protectedEvidence).digest('hex'),
+    '4f09843184c2ee37889883c513fb5b940278adebc25b62ace67a0fc7baa100ed');
 });
 
 for (const [kind, title] of Object.entries(parts)) {
