@@ -21,6 +21,13 @@ export function bindHiddenWords(proof, localFileIdentity, hiddenWords) {
   return copy;
 }
 
+export function bindExcerpt(excerpt, full) {
+  // Masked bodies already have a private revision. Clear bodies can travel
+  // with their agreement, including changes below the visible excerpt.
+  privateRevisions.set(excerpt, privateRevisions.get(full) ?? digest(full.lines));
+  return excerpt;
+}
+
 function refuse(problems) {
   if (problems.length) throw new Refusal(problems.map((reason, index) => `${index + 1}. ${reason}`).join('\n'));
 }

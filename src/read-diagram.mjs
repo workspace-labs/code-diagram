@@ -1,4 +1,5 @@
 import { preparePages, resolvePages } from './part-pages.mjs';
+import { functionExcerpt } from './deeper.mjs';
 import { createRedactor } from './redact-part.mjs';
 import { readPart } from './read-part.mjs';
 
@@ -19,6 +20,9 @@ export async function readDiagram(folder, list) {
   }
   const model = await readPart(folder, firstPage, redactor, details);
   const safe = redactor.redactPart(model);
-  const proofs = model.proofs.map(proof => redactor.redactProof(proof, model.localIdentity));
+  const proofs = model.proofs.map((original, index) => {
+    const safe = redactor.redactProof(original, model.localIdentity);
+    return details.functionProofs.has(index) ? functionExcerpt(safe, original) : safe;
+  });
   return { ...safe, pages: resolvePages(details.pages, proofs, redactor.hide, model.localIdentity) };
 }

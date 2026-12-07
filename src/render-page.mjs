@@ -53,7 +53,7 @@ function panel(card, index) {
     ${checkMark(card.check.checked)}<h2 id="name-${number}">${text(card.title)}</h2>
     <p class="file">${text(card.file)}</p>
     <section><h3>What the agent says it does</h3><p>${text(card.description)}</p></section>
-    <section><h3>The real lines</h3><p class="file">Copied from the file, lines ${card.startLine} to ${card.endLine}${card.hiddenLines ? '. Secret letters were hidden in these lines.' : ''}</p>
+    <section><h3>The real lines</h3><p class="file">Copied from the file, lines ${card.startLine} to ${card.endLine}${card.functionLineCount ? `. Showing the opening lines of a function with ${card.functionLineCount} lines.` : ''}${card.hiddenLines ? '. Secret letters were hidden in these lines.' : ''}</p>
       <pre tabindex="0" aria-label="Numbered source lines">${rows.join('\n')}</pre>${checkNote(card.check.checked)}
     </section>
   </aside>`;
@@ -67,12 +67,18 @@ const shapes = [
   ['keys', 'Keys and secrets', 'The names of the keys, where they live, and what uses them.'],
 ];
 
+function functionGroups(groups, drawFunction) {
+  return groups.map(({ file, functions }) =>
+    `<section class="function-group"><h3 class="file">${text(file)}</h3>
+      <ul>${functions.map(fn => `<li>${drawFunction(fn)}</li>`).join('\n')}</ul></section>`
+  ).join('\n');
+}
+
 function scrollingSections(part, pages, overview, panels, checks) {
   let cardIndex = part.cards.length;
   // Identity distinguishes two boxes even when their titles and evidence match.
   const originals = new Map();
-  function box(title, description, proof, cssClass, innerHtml, item) {
-    const index = cardIndex++;
+  function boxAt(index, title, description, proof, cssClass, innerHtml, item) {
     const check = checks.card(index + 1, title, description || title, proof);
     if (pages.endToEnd && item) {
       originals.set(item, { title, checked: check.checked, description: description || proof.file, panelId: 'panel-' + (index + 1) });
@@ -86,8 +92,26 @@ function scrollingSections(part, pages, overview, panels, checks) {
     ? 'The parts found in the code. Select a card with a file to see its lines.'
     : 'The parts checked in this project.';
   const sections = [[part.name, overviewSummary, overview]];
-  for (const [kind, name, summary] of shapes) {
-    if (pages[kind]) sections.push([name, summary, renderShape(kind, pages[kind], box)]);
+  // Finish numbering the original cards before inserting any requested pages.
+  const partDrawings = new Map();
+  for (const [kind] of shapes) {
+    if (pages[kind]) {
+      partDrawings.set(kind, renderShape(kind, pages[kind], (...args) => boxAt(cardIndex++, ...args)));
+    }
+  }
+  for (const [partIndex, [kind, name, summary]] of shapes.entries()) {
+    if (!partDrawings.has(kind)) continue;
+    sections.push([name, summary, partDrawings.get(kind)]);
+    if (pages.deeper?.[kind]) {
+      // Each part has its own sequence, independent of other opened parts.
+      let nextIndex = cardIndex + partIndex;
+      const drawing = functionGroups(pages.deeper[kind], ({ name, description, proof }) => {
+        const card = boxAt(nextIndex, name, description, proof, 'shape-box');
+        nextIndex += shapes.length;
+        return card;
+      });
+      sections.push([name + ' · deeper', "Opened on request: the functions that do this part's work, file by file.", drawing]);
+    }
   }
   if (pages.endToEnd) {
     const { boxes } = endCatalog(pages);
@@ -137,6 +161,7 @@ export async function renderPage({ project, part, pages }, version, agreed = [])
   if (pages?.frontend) styles.push('frontend.css');
   if (pages?.backend) styles.push('backend.css');
   if (pages?.endToEnd) styles.push('end.css');
+  if (pages?.deeper && Object.keys(pages.deeper).length > 0) styles.push('deeper.css');
   const scrollCss = pages ? (await Promise.all(styles.map(file =>
     readFile(new URL(file, import.meta.url), 'utf8')))).join('\n') : '';
   return `<!doctype html>

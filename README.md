@@ -6,6 +6,8 @@ The agent asks where to save the diagram, shows the first page and waits for the
 
 The last page, “End to end”, brings the main journeys together. Choose a journey to follow its arrows, or choose “Where it stops” to see the decisions that can end a request. Each compact card opens the source panel from its part page. The buttons work offline with JavaScript turned off.
 
+At handover the agent asks “Do you want any part opened deeper?” Name a part to see the functions that do its work, grouped by file on a new page directly after it. Open a function to see its source. For a long function the panel gives its length and shows its opening lines. The new cards join the count at the top. The other cards keep their agreements.
+
 ## Draw a page
 
 From this repository, use Node.js 20 or later. Write a first-page, single-part or scrolling list, then run the drawing tool with the project folder, the list and a new output filename. [List format](docs/card-list.md)
@@ -38,6 +40,6 @@ The tool prints one sentence. It confirms a match when the saved commit is the s
 
 A diagram made before this feature, or one without a readable code version, cannot be compared. If checking the files would require running a project's Git helper, the diagram shows the commit when available and says that unsaved changes could not be checked.
 
-Run the tool’s tests with `node --test`. Set `BROWSER_BIN` to the path of an installed Chromium or Google Chrome executable to check the screen arrows and End to end at 1512 px and 390 px, and the marks and count colours at phone width. Tested on a Mac only.
+Run the tool’s tests with `node --test`. Set `BROWSER_BIN` to the path of an installed Chromium or Google Chrome executable to check the screen arrows and End to end at 1512 px and 390 px, and the deeper page, marks and count colours at phone width. Tested on a Mac only.
 
 The [requirements](docs/prd.md), [technical design](docs/trd.md), [visual design](DESIGN.md), [security rules](docs/security.md), [workflow](docs/workflow/) and [build plan](docs/plan.md) describe the full skill and its remaining steps.

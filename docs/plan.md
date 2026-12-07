@@ -69,7 +69,8 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 - **Covers:** M8
 - **How we know it works:** After SmartRoute's diagram is handed over, the agent asks whether any part should be opened deeper. Ask for one part: that part is drawn again down to its functions, each one with its file and its real lines, and the rest of the diagram is unchanged.
   - Changed 2026-12-07: the clinic's Database → one part of SmartRoute, because the clinic is removed.
-- **Status:** not started
+- **Built:** The owner can open one named part to see its functions grouped by file. Each card opens the checked range or the opening lines of a long function. On the throwaway copy, the Backend added 12 function cards and all 303 earlier agreements still applied.
+- **Status:** ✅ checked 2026-12-07
 
 ### Step 10: Both colours and both styles
 - **Covers:** DESIGN.md: Colors, DESIGN.md: Fonts, DESIGN.md: Must-have rules, TRD: Accessibility, TRD: Speed

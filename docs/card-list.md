@@ -210,6 +210,29 @@ The tool checks both layouts before drawing. If the selected layout needs more t
 
 The other pages accept up to 30 doors, 30 keys, 32 sheets, 25 columns per sheet and 30 relationships. A link back to the same sheet or a sheet graph that needs more than three overlapping side lanes receives a numbered reason.
 
+## Open a part deeper
+
+After the owner names a part, add `deeper` inside `pages`. Use the key of an existing part page: `frontend`, `backend`, `api`, `database` or `keys`. Give each requested part one list of file groups. Its deeper page appears immediately after its regular page.
+
+```json
+{
+  "deeper": {
+    "frontend": [
+      {
+        "file": "screens.js",
+        "functions": [
+          { "name": "openPalette", "description": "Opens the list of saved colours.", "startLine": 8, "endLine": 26 }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Keep the files in reading order. Within each file, give the functions in source order. Use the name from the code and the full inclusive range of each function. The tool checks the whole range and copies up to the first 12 lines into the panel. A longer function's panel also gives its full line count. Have the fresh reader read the full function before recording agreement.
+
+A deeper page holds 1–12 files and up to 24 functions in total, with at least one function in each file. If it would exceed either limit, name fewer files or focus on fewer functions that do the part's work. The overview, faded parts and End to end cannot be opened deeper.
+
 ## Source evidence for all formats
 
 Use exactly the fields shown. All names and descriptions must contain text. For `file`, give the path to a regular UTF-8 text file inside the selected project, using forward slashes between names. Start at the project root and omit `.` and `..` components. Never put source lines or secret values in the list.
@@ -243,6 +266,8 @@ Save a separate UTF-8 JSON file beside the list. In this example, replace the pl
 Leave out cards still awaiting a check. For a disagreement, correct the card, draw again and submit the new words and lines for a fresh reading. Copy the new fingerprint only after agreement.
 
 The fingerprint covers the panel number, words, file, range and source lines. If a panel moves to a different number or any of that evidence changes, have it checked again. For masked words or lines, the fingerprint also depends on the local project folder. Moving the project can require a fresh check of those cards. The tool gives numbered reasons for a result it cannot apply and leaves the output alone.
+
+Page numbers follow the reading order. Panel numbers stay with the original cards when you add deeper pages. Each part's function cards have a separate sequence, so numbers can have gaps. Keep the agreements from the previous drawing when adding a deeper page. When removing one, drop just its entries from the result. A change anywhere in a function's cited range calls for a new check, including lines beyond the opening excerpt.
 
 ```sh
 node src/draw.mjs PROJECT_FOLDER LIST.json FINAL.html RESULT.json

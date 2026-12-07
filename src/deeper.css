@@ -1,0 +1,11 @@
+.function-group + .function-group { margin-block-start: 24px; }
+.function-group h3 { font-weight: 500; }
+.function-group ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.function-group .shape-box { height: 100%; }

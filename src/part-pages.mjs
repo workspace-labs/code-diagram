@@ -4,6 +4,7 @@ import { bindHiddenWords } from './card-checks.mjs';
 import { databaseLayoutProblem } from './sheet-layout.mjs';
 import { prepareFrontend } from './frontend.mjs';
 import { prepareBackend } from './backend.mjs';
+import { prepareDeeper } from './deeper.mjs';
 import { prepareEndToEnd, resolveEndToEnd } from './end-model.mjs';
 
 const partNames = { frontend: 'Frontend', backend: 'Backend', api: 'API', database: 'Database', keys: 'Keys and secrets' };
@@ -15,6 +16,7 @@ function object(value) {
 export function preparePages(list) {
   const problems = [];
   const proofs = [];
+  const functionProofs = new Set();
   const words = [];
   const pages = {};
 
@@ -140,7 +142,7 @@ export function preparePages(list) {
     return db;
   }
 
-  const input = fields(list.pages, [...Object.keys(partNames), 'endToEnd'], 'The pages');
+  const input = fields(list.pages, [...Object.keys(partNames), 'endToEnd', 'deeper'], 'The pages');
   // Older scrolling lists could only describe the last three parts, even
   // when the approved overview showed a frontend and a backend.
   const hasNewPages = ['frontend', 'backend', 'endToEnd'].some(name => Object.hasOwn(input, name));
@@ -175,7 +177,10 @@ export function preparePages(list) {
   if (Object.hasOwn(input, 'endToEnd')) {
     pages.endToEnd = prepareEndToEnd(input.endToEnd, pages, helpers);
   }
-  return { pages, proofs, words, problems };
+  if (Object.hasOwn(input, 'deeper')) {
+    pages.deeper = prepareDeeper(input.deeper, pages, partNames, helpers, functionProofs);
+  }
+  return { pages, proofs, functionProofs, words, problems };
 }
 
 // Walk only the validated structure above. Source proofs, including inherited
