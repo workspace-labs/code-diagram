@@ -27,7 +27,7 @@
   max-width: 100%;
   border-radius: 999px;
   background: var(--quiet);
-  color: var(--page);
+  color: var(--on-main);
   text-align: center;
   font-size: 9px;
   line-height: 12px;
@@ -36,7 +36,7 @@
 }
 .check-mark { padding-inline: 6px; }
 .check-count, .panel > .check-mark { padding: 4px 12px; font-size: 11px; letter-spacing: .04em; }
-.check-count.checked, .check-mark.checked { background: var(--color-works, #55c26a); }
+.check-count.checked, .check-mark.checked { background: var(--color-works); }
 .panel > .check-mark { margin-bottom: 8px; }
 .panel section .check-note { color: var(--quiet); font-size: 12.5px; }
 
@@ -58,7 +58,7 @@
 
 .fe-page { grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) auto; }
 .fe-page > span:nth-child(3) { color: var(--quiet); }
-.fe-page .check-mark:last-child, .sheet-column .check-mark { color: var(--page); }
+.fe-page .check-mark:last-child, .sheet-column .check-mark { color: var(--on-main); }
 .fe-arrow-proof {
   display: grid;
   grid-template-columns: minmax(0,1fr) 16px;

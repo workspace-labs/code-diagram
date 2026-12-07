@@ -1,0 +1,6 @@
+/* Keep exceptional copy compact. Its evidence panel contains the full text. */
+.by-hand a:is(.back-card, .end-card) :is(.box-title, .end-title) { -webkit-line-clamp: 3; line-height: 27px; }
+.by-hand :is(.back-card .box-description, .end-caption),
+.by-hand .back-card.shape-refusal .box-description { -webkit-line-clamp: 6; line-height: 22px; }
+.by-hand .back-name { line-height: 17px; }
+.by-hand .back-answer { line-height: 17px; }

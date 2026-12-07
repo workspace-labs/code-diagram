@@ -21,7 +21,7 @@ description: Use when an owner wants a code diagram of a built project. Show whi
    - For a “not agree”, first look for lines that prove what the box is there to show. Keep its role when you reword it. A caller names who calls, a stop says where the request ends, and a page row gives the heading people see.
    - Remove a box if the code cannot prove its role. Never give it a different job to fit the lines. Draw again and have the fresh reader check every changed card. Never mark your own reading as an agreement.
 10. Save only the fresh reader's agreements in the [result file](../../docs/card-list.md#the-fresh-readers-result) and draw the final HTML with it. Use the fingerprint from the drawing the reader actually checked. If your tool cannot start a fresh copy, draw without a result file. Every card with a file will say FILE FOUND ONLY.
-11. Give the owner the file, its date and code version, the counts for each page, and what you left out and why. Include any note about unsaved changes or a missing version. Say one of these in the chat, using the count on the finished diagram:
+11. The tool writes Dark Clean, Light Clean, Dark By hand and Light By hand together. Give the owner all four file names, the date and code version, the counts for each page, and what you left out and why. Include any note about unsaved changes or a missing version. Say one of these in the chat, using the count on the finished diagram:
     - “A fresh agent checked every card.”
     - “A fresh agent checked N of M cards.”
     - “Nobody checked the meaning of the cards, only that the files exist.”

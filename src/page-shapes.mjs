@@ -90,7 +90,7 @@ function rail(wire) {
 
 // On wide screens, put two sheets across a band. Their ports face the central
 // corridor. Only the last track in a band grows with a tall sheet's field list.
-function pairedBands(group, slots) {
+function pairedBands(group, slots, hand) {
   const tracks = [];
   let row = 1;
   for (let i = 0; i < slots.length; i += 2) {
@@ -101,7 +101,10 @@ function pairedBands(group, slots) {
       for (const w of group.wires.filter(w => w.lo === j)) w.start = { row: row++, right };
       slots[j].pair = { top, column: right ? group.lanes + 4 : 1, portHeight: (row - top) * 40 + 8 };
     }
-    tracks.push(`repeat(${row - top},40px) auto 32px`);
+    // Hand lettering can wrap to additional lines. Grow the label's own
+    // track so the horizontal connector continues directly beneath it.
+    const portTrack = hand ? 'minmax(56px,max-content)' : '40px';
+    tracks.push(`repeat(${row - top},${portTrack}) auto 32px`);
     for (const slot of slots.slice(i, i + 2)) slot.pair.end = row + 1;
     row += 2;
   }
@@ -136,13 +139,13 @@ function relationship(wire, grid, byId, box, lanes) {
     </div>${rail(wire)}${wire.start ? pairedWire(wire, lanes) : ''}`;
 }
 
-function databaseGraph(data, box) {
+function databaseGraph(data, box, hand) {
   const byId = new Map(data.sheets.map(sheet => [sheet.id, sheet]));
   const groups = sheetLayouts(data);
   const connected = groups.filter(g => g.wires.length);
   const diagrams = connected.map(group => {
     const slots = portRows(group);
-    const bands = group.grid ? '' : pairedBands(group, slots);
+    const bands = group.grid ? '' : pairedBands(group, slots, hand);
     const pieces = slots.map(({ id, start, span, pair }, i) => {
       const pairStyle = pair
         ? `--pair-row:${pair.top}/${pair.end};--pair-column:${pair.column};--ports:${pair.portHeight}px;` : '';
@@ -159,10 +162,10 @@ function databaseGraph(data, box) {
   return `<div class="sheet-diagram">${diagrams.join('')}</div>`;
 }
 
-export function renderShape(kind, data, box) {
+export function renderShape(kind, data, box, hand) {
   if (kind === 'frontend') return renderFrontend(data, box);
-  if (kind === 'backend') return renderBackend(data, box);
+  if (kind === 'backend') return renderBackend(data, box, hand);
   if (kind === 'api') return apiRows(data, box);
   if (kind === 'keys') return keyRows(data, box);
-  return databaseGraph(data, box);
+  return databaseGraph(data, box, hand);
 }

@@ -1,0 +1,14 @@
+/* The same meaning in daylight, using the approved Light palette. */
+:root.light {
+  color-scheme: light;
+  --page: #eef0f0;
+  --surface: #ffffff;
+  --text: #0e1011;
+  --quiet: #5d6165;
+  --line: #d3d6d8;
+  --route: #0e1011;
+  --on-main: #ffffff;
+  --color-works: #1f7a34;
+  --color-error: #c2321f;
+  --faded-card-opacity: .95;
+}

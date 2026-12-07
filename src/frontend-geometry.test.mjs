@@ -108,19 +108,37 @@ function measure(doc) {
     const { left, top, right, bottom } = el.getBoundingClientRect();
     return { left, top, right, bottom };
   };
+  const hand = doc.documentElement.classList.contains('by-hand');
   const wires = [...doc.querySelectorAll('.fe-wire')].filter(el => el.getClientRects().length).map(el => {
     const vertical = el.classList.contains('fe-vertical');
     const painted = rect(el);
     // The grid item can be larger than the border that paints the segment.
-    if (vertical) painted.right = painted.left + parseFloat(getComputedStyle(el).borderLeftWidth);
+    if (hand) {
+      // These tracks paint a centred double stroke through a CSS mask. The
+      // horizontal track also reserves space above and below for its arrowhead.
+      if (vertical) {
+        const middle = (painted.left + painted.right) / 2;
+        painted.left = middle - 2;
+        painted.right = middle + 2;
+      } else {
+        const middle = (painted.top + painted.bottom) / 2;
+        painted.top = middle - 2;
+        painted.bottom = middle + 2;
+      }
+    } else if (vertical) painted.right = painted.left + parseFloat(getComputedStyle(el).borderLeftWidth);
     else painted.top = painted.bottom - parseFloat(getComputedStyle(el).borderBottomWidth);
     return { ...painted, vertical, from: el.dataset.from, to: el.dataset.to };
   });
-  const labels = [...doc.querySelectorAll('.fe-arrow-words, .fe-info')].map(el => ({
-    ...rect(el), name: el.closest('.fe-arrow-proof').innerText,
+  const labels = [...doc.querySelectorAll('.fe-arrow-words, .fe-info, .fe-arrow-proof .check-mark')].map(el => ({
+    ...rect(el), name: el.className + ' on ' + el.closest('.fe-arrow-proof').querySelector('.fe-arrow-words').textContent,
     clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
   }));
-  const arches = [...doc.querySelectorAll('.fe-crossing')].filter(el => el.getClientRects().length).map(rect);
+  const arches = [...doc.querySelectorAll('.fe-crossing')].filter(el => el.getClientRects().length).map(el => {
+    const css = doc.defaultView.getComputedStyle(el, '::after');
+    const ink = hand ? css.maskImage !== 'none' && css.backgroundColor !== 'rgba(0, 0, 0, 0)'
+      : parseFloat(css.borderTopWidth) > 0;
+    return { ...rect(el), painted: ink && css.content !== 'none' && css.opacity !== '0' && css.visibility === 'visible' };
+  });
   const main = doc.querySelector('main');
   const cards = [...doc.querySelectorAll('.fe-slot')].map(slot => ({
     ...rect(slot.querySelector('.fe-screen')), id: slot.dataset.screen,
@@ -154,29 +172,33 @@ test('painted screen wires clear words and proof marks at 1512 and 390 px', {
 }, async t => {
   const folder = await mkdtemp(path.join(tmpdir(), 'screen-geometry-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
-  const html = await renderPage({ project: 'Colours', part: { overview: true, name: 'Parts', cards: [] },
-    pages: { frontend } });
-  const srcdoc = html.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-  const widths = [1512, 390];
-  const frames = widths.map(width => '<iframe width="' + width + '" height="900" srcdoc="' + srcdoc + '"></iframe>');
+  const model = { project: 'Colours', part: { overview: true, name: 'Parts', cards: [] }, pages: { frontend } };
+  const views = [];
+  for (const style of ['clean', 'by-hand']) {
+    await writeFile(path.join(folder, style + '.html'), await renderPage(model, undefined, [], { style }));
+    for (const width of [1512, 390]) views.push({ style, width });
+  }
+  const frames = views.map(({ width, style }) =>
+    '<iframe width="' + width + '" height="900" sandbox="allow-same-origin" src="' + style + '.html"></iframe>');
   const harness = path.join(folder, 'frames.html');
-  await writeFile(harness, '<!doctype html>' + frames.join('') + '<pre id="result"></pre><script>onload=()=>{' +
+  await writeFile(harness, '<!doctype html>' + frames.join('') + '<pre id="result"></pre><script>onload=async()=>{' +
+    'await Promise.all([...document.querySelectorAll("iframe")].map(f=>f.contentDocument.fonts.ready));' +
     'const snapshots=Array.from(document.querySelectorAll("iframe"),f=>(' + controls.toString() +
     ')(f,' + measure.toString() + ')); document.getElementById("result").textContent=JSON.stringify(snapshots);}</script>');
   const result = spawnSync(process.env.BROWSER_BIN, [
     '--headless', '--disable-background-networking', '--disable-component-update', '--no-first-run',
     '--no-default-browser-check', '--disable-extensions', '--use-mock-keychain', '--disable-sync',
-    '--host-resolver-rules=MAP * ~NOTFOUND', '--user-data-dir=' + path.join(folder, 'profile'),
+    '--allow-file-access-from-files', '--virtual-time-budget=10000', '--host-resolver-rules=MAP * ~NOTFOUND', '--user-data-dir=' + path.join(folder, 'profile'),
     '--dump-dom', pathToFileURL(harness).href,
   ], { encoding: 'utf8', timeout: 20000, maxBuffer: 2 * 1024 * 1024 });
   assert.equal(result.status, 0, result.error?.message || result.stderr);
   const output = result.stdout.match(/<pre id="result">([^<]+)<\/pre>/u);
   assert.ok(output, 'browser returned a measured drawing');
   const snapshots = JSON.parse(output[1]);
-  assert.deepEqual(snapshots.map(s => s.original.width), widths);
+  assert.deepEqual(snapshots.map(s => s.original.width), views.map(view => view.width));
   for (const { original: page, clamped, crossed, coincident } of snapshots) {
     assert.ok(page.wires.length >= arrows.length);
-    assert.equal(page.labels.length, 2 * arrows.length);
+    assert.equal(page.labels.length, 3 * arrows.length);
     assert.ok(page.scrollWidth <= page.width);
     checkRoutes(page.wires, page.labels);
     if (page.width === 390) {
@@ -185,6 +207,7 @@ test('painted screen wires clear words and proof marks at 1512 and 390 px', {
     }
     assert.ok(page.arches.length > 0, 'the fixture exercises a visible right-angle crossing');
     for (const arch of page.arches) {
+      assert.ok(arch.painted, 'a crossing has visible bridge ink');
       for (const label of page.labels) assert.ok(!intersects(arch, label), 'crossing arch touches ' + label.name);
     }
     checkConnections(page);

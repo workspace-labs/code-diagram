@@ -38,7 +38,7 @@ async function fixture(t) {
   const links = routes.flatMap(({ boxes }) => [link(boxes[0], boxes[1]), link(boxes[1], boxes[2])]);
   links.push(link('backend.2', 'database.1'));
   const list = { project: 'Colours', overview, pages: { frontend, api, backend, database, endToEnd: { paths: routes, links } } };
-  return { folder, list, draw: () => readDiagram(folder, list).then(renderPage) };
+  return { folder, list, draw: (style = 'clean') => readDiagram(folder, list).then(model => renderPage(model, undefined, [], { style })) };
 }
 
 test('End to end closes the scrolling file and shares its part-page panels', async t => {
@@ -48,7 +48,7 @@ test('End to end closes the scrolling file and shares its part-page panels', asy
   assert.match(finalPage, /End to end<\/h2>/u);
   assert.match(finalPage, /6 of 6/u);
   assert.doesNotMatch(html, /<script\b|(?:src|href)="https?:/iu);
-  const copies = [...finalPage.matchAll(/href="#(panel-\d+)"/gu)].map(match => match[1]);
+  const copies = [...finalPage.matchAll(/href="#end-(panel-\d+)"/gu)].map(match => match[1]);
   assert.equal(copies.length, 10);
   assert.equal(new Set(copies).size, copies.length);
   const crossPageWire = finalPage.match(/<g\b[^>]*data-from="frontend\.1"[^>]*data-to="backend\.1"[^>]*>/u)?.[0];
@@ -58,7 +58,8 @@ test('End to end closes the scrolling file and shares its part-page panels', asy
   }
   delete list.pages.endToEnd;
   const previous = await draw();
-  assert.equal(html.slice(html.indexOf('<aside')), previous.slice(previous.indexOf('<aside')));
+  const sharedPanels = html.slice(html.indexOf('<aside')).replace(/<a class="close end-close"[^>]*>×<\/a>/gu, '');
+  assert.equal(sharedPanels, previous.slice(previous.indexOf('<aside')));
   for (const id of copies) assert.ok(previous.includes('href="#' + id + '"'));
 });
 
@@ -105,8 +106,8 @@ function inspect(frame) {
     obstacles.push({ name: el.textContent, rect: range.getBoundingClientRect() });
   }
   const collisions = [];
-  for (const group of visibleWires) {
-    const line = group.querySelector('.end-line');
+  for (const line of visibleWires.flatMap(group => [...group.querySelectorAll('.end-line')])) {
+    const group = line.closest('.end-wire');
     const transform = line.getScreenCTM();
     const distance = line.getTotalLength();
     for (let i = 1; i < distance; i += 2) {
@@ -118,7 +119,7 @@ function inspect(frame) {
   }
   const cardByRef = Object.fromEntries(cards.map(el => [el.dataset.ref, el]));
   const apiReaders = all('.cell-caller a', main);
-  const originalReaders = apiReaders.every((reader, i) => reader.hash === cardByRef['api.' + (i + 1) + '.caller'].hash);
+  const originalReaders = apiReaders.every((reader, i) => '#end-' + reader.hash.slice(1) === cardByRef['api.' + (i + 1) + '.caller'].hash);
   end.scrollIntoView({ block: 'start' });
   const before = main.scrollTop;
   const states = all('input[type=radio]').map(radio => {
@@ -133,8 +134,10 @@ function inspect(frame) {
   // The last button is Where it stops. Open a faded caller with its own title-twin on each other API row.
   const faded = cardByRef['api.2.caller'];
   faded.click();
-  const target = doc.querySelector(':target');
+  const target = doc.querySelector(':target')?.closest('.panel');
   return {
+    headerTop: doc.querySelector('header').getBoundingClientRect().top,
+    panelBelowTitle: target?.getBoundingClientRect().top >= doc.querySelector('header').getBoundingClientRect().bottom,
     bands: all('[data-band]').map(el => el.dataset.band), states, before, originalReaders, collisions,
     width: frame.contentWindow.innerWidth, contentWidth: main.scrollWidth,
     open: target?.id === apiReaders[1].hash.slice(1) && target?.getClientRects().length > 0 &&
@@ -146,17 +149,22 @@ test('Chrome operates all path filters and a faded duplicate-title card with dia
   skip: process.env.BROWSER_BIN ? false : 'Set BROWSER_BIN to a local Chromium executable.',
 }, async t => {
   const { folder, draw } = await fixture(t);
-  await writeFile(path.join(folder, 'drawing.html'), await draw());
+  const views = [];
+  for (const style of ['clean', 'by-hand']) {
+    await writeFile(path.join(folder, style + '.html'), await draw(style));
+    for (const width of [1512, 390]) views.push({ style, width });
+  }
   const harness = path.join(folder, 'probe.html');
-  const frames = [1512, 390].map(width => '<iframe sandbox="allow-same-origin" width="' + width +
-    '" height="900" src="drawing.html"></iframe>').join('');
-  await writeFile(harness, '<!doctype html>' + frames + '<pre id="result"></pre><script>onload=()=>{try{' +
+  const frames = views.map(({ width, style }) => '<iframe sandbox="allow-same-origin" width="' + width +
+    '" height="900" src="' + style + '.html"></iframe>').join('');
+  await writeFile(harness, '<!doctype html>' + frames + '<pre id="result"></pre><script>onload=async()=>{try{' +
+    'await Promise.all([...document.querySelectorAll("iframe")].map(f=>f.contentDocument.fonts.ready));' +
     'document.querySelector("pre").textContent=JSON.stringify(Array.from(document.querySelectorAll("iframe"),' +
     inspect.toString() + '));}catch(e){document.querySelector("pre").textContent=e.message;}}</script>');
   const result = spawnSync(process.env.BROWSER_BIN, [
     '--headless', '--disable-background-networking', '--disable-component-update', '--no-first-run',
     '--no-default-browser-check', '--disable-extensions', '--use-mock-keychain', '--disable-sync',
-    '--allow-file-access-from-files', '--host-resolver-rules=MAP * ~NOTFOUND',
+    '--allow-file-access-from-files', '--virtual-time-budget=10000', '--host-resolver-rules=MAP * ~NOTFOUND',
     '--user-data-dir=' + path.join(folder, 'profile'), '--dump-dom', pathToFileURL(harness).href,
   ], { encoding: 'utf8', timeout: 20000 });
   assert.equal(result.status, 0, result.error?.message || result.stderr);
@@ -167,12 +175,14 @@ test('Chrome operates all path filters and a faded duplicate-title card with dia
   const every = values => [...new Set(values)].sort();
   const allBoxes = every(routes.flatMap(p => p.boxes));
   const allEdges = every(routes.flatMap(p => pairs(p.boxes)));
-  assert.deepEqual(snapshots.map(s => s.width), [1512, 390]);
+  assert.deepEqual(snapshots.map(s => s.width), views.map(view => view.width));
   for (const page of snapshots) {
     assert.deepEqual(page.bands, ['people', 'screens', 'server', 'saved']);
     assert.deepEqual(page.collisions, [], 'painted arrows clear the cards and words');
     assert.ok(page.open && page.originalReaders, 'each copy opens the exact original, even when faded');
     assert.ok(page.contentWidth <= page.width && page.before > 0);
+    assert.ok(page.panelBelowTitle, 'the compact card opens its panel under the title bar');
+    assert.equal(page.headerTop, 0, 'the title bar stays in view after opening a compact card');
     assert.deepEqual(page.states.map(s => s.label), ['Everything', ...routes.map(p => p.name), 'Where it stops']);
     assert.deepEqual(page.states.map(s => s.lit), [allBoxes, ...routes.map(p => [...p.boxes].sort()), ['backend.1', 'backend.1.no']]);
     assert.deepEqual(page.states.map(s => s.litWires), [allEdges, ...routes.map(p => pairs(p.boxes).sort()), ['backend.1 backend.1.no']]);

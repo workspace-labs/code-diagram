@@ -69,7 +69,7 @@ test('five missing parts draw five plain absence messages and no links or panels
   assert.equal(result.status, 0, result.stderr);
   const html = await readFile(output, 'utf8');
   assert.equal((html.match(/<span class="card-description">This project has no /gu) ?? []).length, 5);
-  assert.doesNotMatch(html, /<a\b|<aside\b|<button\b|tabindex=/u);
+  assert.doesNotMatch(html.slice(html.indexOf('</header>')), /<a\b|<aside\b|<button\b|tabindex=/u);
 });
 
 test('invalid first-page lists give numbered reasons and leave no diagram', async t => {

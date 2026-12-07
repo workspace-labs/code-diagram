@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Each drawing now comes in four linked, self-contained HTML files. Dark and Light use their approved palettes. Clean carries Outfit and By hand carries Patrick Hand with repeatable double strokes. Closing a source panel returns to the card that opened it, including its copy on End to end. Faded paths stay visible and the red “no” stays readable over the grid.
+- By hand now gives card names a larger writing size than their sentences. Questions, stops and End to end copies reserve space for the larger words and check marks.
+
 - The owner can open one named part down to its functions. The new page groups cards by file, opens their source panels and includes them in the checked count. Adding or removing a deeper page preserves the panel numbers and agreements for the other pages.
 
 - Every source-backed card now shows CHECKED or FILE FOUND ONLY. The diagram gives the total under its title, and the panel explains who checked the words against the lines. An optional result file records a fresh agent's agreements. Earlier lists draw with zero agreements, and the tool refuses unknown cards and stale agreements.

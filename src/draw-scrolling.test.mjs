@@ -59,7 +59,7 @@ function key(index) {
 function verifyPanelLinks(html) {
   const ids = [...html.matchAll(/\bid="([^"]+)"/gu)].map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length, 'each target is unique');
-  const anchors = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/gu)];
+  const anchors = [...html.slice(html.indexOf('</header>')).matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/gu)];
   assert.ok(anchors.length > 0);
   for (const [, href] of anchors) {
     assert.ok(href.startsWith('#') && ids.includes(href.slice(1)), href);
@@ -103,26 +103,21 @@ test('thirty doors, fifteen linked sheets of twenty-five columns, and thirty key
   verifyPanelLinks(html);
 });
 
-// Keep the approved fingerprints. Exclude only the date and the check
-// presentation added since those versions. All earlier HTML and CSS must match.
+// Recorded from 17e9a1c. Compare every card, panel, mark, source line and
+// attribute in the body. Navigation, the date and embedded styles vary by look.
 function earlierHtmlHash(html) {
-  const stamp = /(?<=<\/h1>)<p class="hint file" id="diagram-stamp" [^<>]+>Drawn [^<>]+<\/p>(?=<\/header>)/gu;
-  assert.equal([...html.matchAll(stamp)].length, 1);
-  const earlier = html.replaceAll('\r\n', '\n')
-    .replace(stamp, '')
-    .replace(/\/\* Card checks \*\/[\s\S]*?\/\* End card checks \*\/\n/u, '')
-    .replace(/<div class="check-strip"><b class="check-count found-only">[^<]+<\/b><p>[^<]+<\/p><p class="check-honesty">[^<]+<\/p><\/div>/u, '')
-    .replaceAll('<span class="check-mark found-only">FILE FOUND ONLY</span>', '')
-    .replace(/<p class="check-note">[^<]+<\/p>/gu, '')
-    .replace(/ data-fingerprint="[a-f0-9]{64}"(?=>)/gu, '');
-  return createHash('sha256').update(earlier).digest('hex');
+  const body = html.slice(html.indexOf('<body>'))
+    .replace(/<nav class="look-links"[\s\S]*?<\/nav>/u, '')
+    .replace(/<p class="hint file" id="diagram-stamp" [^<>]+>[^<>]+<\/p>/u, '')
+    .replace(/<style>[\s\S]*?<\/style>/gu, '');
+  return createHash('sha256').update(body.replaceAll('\r\n', '\n')).digest('hex');
 }
 
-test('both earlier list formats match the complete HTML from the approved baseline apart from the date and check information', async t => {
+test('both earlier list formats match the approved Dark Clean body apart from the date and look links', async t => {
   const card = { title: 'Frontend', description: 'Draw the palette.', ...proof };
   const cases = [
-    [{ overview: overview(['Frontend']) }, '27422706404f3a75912afc3caaaecbd3a6f65924de8817f7db238a042e2a37f7'],
-    [{ part: { name: 'Paint', cards: [card] } }, 'fd4df7994a76f583167587c118509f842c4a0b9fdcdc766e64a3f56f81b9f66e'],
+    [{ overview: overview(['Frontend']) }, 'a9f20f6194360893b91bcb6615e9d4c182d7692dffc3660c0aa81560727f0073'],
+    [{ part: { name: 'Paint', cards: [card] } }, 'b09ffab6ae63004aec2934a4872c68c1296c366969348dca731c7df4a6f6a783'],
   ];
   for (const [variant, expected] of cases) {
     const html = await draw(t, { project: 'Paint', ...variant }, 'draw the palette\n');
@@ -130,12 +125,12 @@ test('both earlier list formats match the complete HTML from the approved baseli
   }
 });
 
-test('the earlier scrolling format still draws the complete approved HTML', async t => {
+test('the earlier scrolling format still draws the approved Dark Clean content', async t => {
   const list = { project: 'Paint', overview: overview(partNames), pages: {
     keys: [key(0)], api: [door(1)], database: { sheets: [sheet(0, 1)], links: [] },
   } };
   const html = await draw(t, list);
-  assert.equal(earlierHtmlHash(html), '6c393006092f9f62816eff0f7f1ffedd51df7c5448cf20b154014e9588e707df');
+  assert.equal(earlierHtmlHash(html), '6285541c1f9dea6add9446d30b5931a6ecfdca214e9e4f057fa0a20583f27e6b');
 });
 
 test('all five detail pages follow the overview in reading order, regardless of list order', async t => {
@@ -148,9 +143,9 @@ test('all five detail pages follow the overview in reading order, regardless of 
   for (const included of [pages, { backend, keys: pages.keys }, { frontend }]) {
     const html = await draw(t, scrolling(included));
     if (included === pages) {
-      // The complete six-page file rendered by 915f46e, including its CSS.
+      // Six-page content from the approved 17e9a1c renderer.
       assert.equal(earlierHtmlHash(html),
-        '540ef67415a90e0007fd66cef8f32e7d09d08d9bffcdabbcb6e9c6ae1fe80ef3');
+        '159fed6da61720d45b48270e2488aec72fc9dd5bac3aff169f1675972cb277ca');
     }
     const expected = ['What this project has', ...partNames.filter(part => Object.keys(included).some(k => pageNames[k] === part))];
     const names = [...html.matchAll(/<h2 id="page-\d+">([^<]+)<\/h2>/gu)].map(m => m[1]);

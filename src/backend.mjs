@@ -85,6 +85,6 @@ function checkJoins(paths, problems) {
   }
 }
 
-export function renderBackend(data, box) {
-  return backendGroups(data).map(group => drawBackendGroup(group, box)).join('');
+export function renderBackend(data, box, hand) {
+  return backendGroups(data, hand).map(group => drawBackendGroup(group, box, hand)).join('');
 }

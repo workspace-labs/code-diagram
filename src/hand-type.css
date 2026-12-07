@@ -1,0 +1,48 @@
+/* Patrick Hand has narrower letters and a single weight. Give labels their
+   own reading sizes, and distinguish the card name with a larger line. */
+:root.by-hand {
+  font-family: "Patrick Hand", cursive;
+  --hand-body: 15.5px;
+  --hand-title: 19px;
+  --hand-note: 15px;
+  --hand-label: 13px;
+}
+.by-hand h1, .by-hand .panel h2 { font-size: 36px; }
+.by-hand main h2 { font-size: 26px; }
+.by-hand .page-number { font-size: 20px; line-height: 1; }
+.by-hand .look-links, .by-hand .check-strip { font-size: 16px; }
+.by-hand :is(.page-summary, .page-position, .hint, .file, .card .file, .check-honesty,
+             .fe-arrow-proof, .end-key li, .link-name) { font-size: var(--hand-note); }
+.by-hand :is(.card-description, .shape-box, .sheet-card, .fe-page, .end-card, .fe-empty) {
+  font-size: var(--hand-body);
+}
+.by-hand :is(.card-title, .box-title, .end-title, .sheet-name > span:first-child,
+             .fe-page > span:nth-child(2)) {
+  font-size: var(--hand-title);
+  line-height: 23px;
+}
+.by-hand :is(.box-description, .end-caption) { line-height: 20px; }
+.by-hand .sheet-column > span:first-child { font-size: 17px; }
+.by-hand .end-filter span, .by-hand .end-wire text { font-family: inherit; }
+.by-hand .end-filter span { font-size: var(--hand-body); }
+.by-hand :is(.fe-band h3, .shape-headings, .mobile-label, .back-name, .end-band h3,
+             .back-answer, .connector b, .fail-drop b, .end-wire text, .sheet-name small) {
+  font-size: var(--hand-label);
+}
+.by-hand .end-wire text { font-size: 14px; }
+.by-hand .fe-arrow-proof { grid-template-columns: minmax(0,1fr) 20px; }
+.by-hand .fe-arrow-proof .fe-info { width: 20px; height: 20px; font-size: 14px; line-height: 1; }
+.by-hand .fe-arrow-words { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
+.by-hand .check-mark { font-size: 12px; line-height: 16px; }
+.by-hand .check-count, .by-hand .panel > .check-mark { font-size: 14px; line-height: 18px; }
+.by-hand .panel h3, .by-hand .panel p { font-size: 18px; }
+.by-hand .panel section :is(.file, .check-note) { font-size: 16.5px; }
+.by-hand .close { font-size: 28px; }
+
+/* These relationship labels sit in their own grid track above the wire. */
+@media (min-width: 861px) {
+  .by-hand .paired .sheet-card { height: 100%; }
+  .by-hand .paired .link-name > span:first-child {
+    display: block; overflow: visible; line-height: 20px;
+  }
+}

@@ -16,7 +16,9 @@ From this repository, use Node.js 20 or later. Write a first-page, single-part o
 node src/draw.mjs "/path/to/project" "/path/to/cards.json" "/path/to/diagram.html"
 ```
 
-Choose an existing output folder and a fresh filename. If the list has problems, the tool numbers the reasons and leaves the output alone. A valid list produces one Dark and Clean diagram.
+Choose an existing output folder and a fresh filename. If the list has problems, the tool numbers the reasons and leaves the output alone. One run writes four files side by side. With the name above these are `diagram.html` (Dark Clean), `diagram-light-clean.html`, `diagram-dark-by-hand.html` and `diagram-light-by-hand.html`. Choose a new name if any of the four already exists. Keep the files together to switch between them. Each file opens on its own, with its font inside.
+
+In the title bar, **Dark · Light** changes the colour and **Clean · By hand** changes the strokes and lettering. Each switch opens the chosen look at the top. All four contain the same pages, source lines and check results.
 
 The strip under the title tells you how many cards a fresh agent checked. Select any card to read the lines behind it. FILE FOUND ONLY means the tool confirmed the file and line range exist. CHECKED records the drawing agent's report that a fresh agent opened those lines and agreed with the card's words. The tool cannot prove that the reading took place. A compact card on End to end shares its original's mark and counts once.
 
@@ -40,6 +42,6 @@ The tool prints one sentence. It confirms a match when the saved commit is the s
 
 A diagram made before this feature, or one without a readable code version, cannot be compared. If checking the files would require running a project's Git helper, the diagram shows the commit when available and says that unsaved changes could not be checked.
 
-Run the tool’s tests with `node --test`. Set `BROWSER_BIN` to the path of an installed Chromium or Google Chrome executable to check the screen arrows and End to end at 1512 px and 390 px, and the deeper page, marks and count colours at phone width. Tested on a Mac only.
+Run the tool’s tests with `node --test`. Set `BROWSER_BIN` to the path of an installed Chromium or Google Chrome executable to check the screen arrows and End to end at 1512 px and 390 px, and to check the four looks, phone layout, keyboard navigation and colour contrast. Tested on a Mac only.
 
 The [requirements](docs/prd.md), [technical design](docs/trd.md), [visual design](DESIGN.md), [security rules](docs/security.md), [workflow](docs/workflow/) and [build plan](docs/plan.md) describe the full skill and its remaining steps.

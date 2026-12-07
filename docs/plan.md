@@ -76,7 +76,8 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 - **Covers:** DESIGN.md: Colors, DESIGN.md: Fonts, DESIGN.md: Must-have rules, TRD: Accessibility, TRD: Speed
 - **How we know it works:** SmartRoute's diagram comes as four files that link to each other: Dark and Light, Clean and By hand, each matching the approved samples and the Ready values in DESIGN.md. With the internet turned off, every file still shows its own fonts. With a keyboard alone, every card can be reached and opened and shows a focus ring. Each file opens in under 2 seconds on an ordinary phone.
   - Changed 2026-12-07: the clinic's diagram → SmartRoute's diagram, because the clinic is removed.
-- **Status:** not started
+- **Built:** One draw writes four linked offline files with the same evidence. Clean uses Outfit. By hand uses repeatable double strokes and larger Patrick Hand lettering, with room for wrapped words and check marks. Closing a panel returns to its opening card. Faded paths meet 3:1, and the red “no” stays readable over the grid. The owner kept the approved card-edge colours.
+- **Status:** ✅ checked 2026-12-07
 
 ### Step 11: Ready to share, still on the Mac
 - **Covers:** TRD: AI part (Checked by), TRD: Where it lives, TRD: Where it lives (Release recovery), TRD: How the code is written (Kept in), Security: If something goes wrong

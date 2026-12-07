@@ -47,7 +47,7 @@
 .shape-refusal {
   min-height: 40px;
   border-radius: 999px;
-  border-color: var(--color-error, #e5412d);
+  border-color: var(--color-error);
   text-align: center;
 }
 .shape-box:hover, .sheet-card a:hover { border-color: var(--route); }
@@ -106,8 +106,8 @@
   line-height: 1;
   font-weight: 500;
 }
-.connector b { bottom: 4px; left: 50%; transform: translateX(-50%); color: var(--color-works, #55c26a); }
-.fail-drop, .fail-run, .fail-rise { color: var(--color-error, #e5412d); }
+.connector b { bottom: 4px; left: 50%; transform: translateX(-50%); color: var(--color-works); }
+.fail-drop, .fail-run, .fail-rise { color: var(--color-error); }
 .fail-drop {
   position: relative;
   grid-area: 2/5;
@@ -141,7 +141,7 @@
 .sheet-name::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
 .sheet-column { position: relative; }
 .sheet-name small {
-  padding: 0 8px; border-radius: 999px; background: var(--quiet); color: var(--page);
+  padding: 0 8px; border-radius: 999px; background: var(--quiet); color: var(--on-main);
   font-size: 10px; font-weight: 600;
 }
 .sheet-column { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

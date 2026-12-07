@@ -6,6 +6,10 @@
   --quiet: #9a9ea2;
   --line: #2b2e31;
   --route: #ffffff;
+  --on-main: #0e1011;
+  --color-works: #55c26a;
+  --color-error: #e5412d;
+  --faded-card-opacity: .85;
   --gap: 32px;
   font-family: Outfit, sans-serif;
   color: var(--text);

@@ -1,10 +1,12 @@
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
 import { resultEntries } from './card-checks.mjs';
 import { readDiagramStamp, stampSentence } from './diagram-stamp.mjs';
 import { readProjectVersion } from './project-version.mjs';
 import { readDiagram } from './read-diagram.mjs';
 import { Refusal } from './refusal.mjs';
 import { renderPage } from './render-page.mjs';
+import { diagramLooks, saveLooks } from './look-files.mjs';
 
 async function compare(projectFolder, diagramFile) {
   let html;
@@ -56,14 +58,12 @@ async function draw(projectFolder, listFile, outputFile, resultFile) {
   if (version.commit !== after.commit || version.dirty !== after.dirty || version.reason !== after.reason) {
     throw new Refusal('The code version changed while the files were being read. Run the drawing tool again.');
   }
-  const html = await renderPage(model, version, agreed);
-  try {
-    await writeFile(outputFile, html, { flag: 'wx' });
-  } catch (error) {
-    if (error.code === 'EEXIST') throw new Refusal('A file already exists at the output location. Choose a new filename.');
-    throw new Refusal('The diagram could not be saved. Check the output folder and its permissions.');
-  }
-  return stampSentence(version);
+  const looks = diagramLooks(outputFile);
+  const files = await Promise.all(looks.map(async look => ({
+    filename: look.filename, html: await renderPage(model, version, agreed, look),
+  })));
+  await saveLooks(path.dirname(outputFile), files);
+  return [stampSentence(version), ...files.map(file => file.filename)].join('\n');
 }
 
 try {

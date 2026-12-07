@@ -54,12 +54,17 @@ function pageSections(html) {
   return html.slice(html.indexOf('<main'), html.indexOf('</main>')).split(/(?=<section class="diagram-page)/u).slice(1);
 }
 
-test('the same seven-page list still produces the complete Step 8 file byte for byte', async t => {
+test('the earlier seven-page diagram preserves all content and shares its original panels', async t => {
   const { draw } = await fixture(t);
   const html = await draw();
   assert.equal(pageSections(html).length, 7);
-  // SHA-256 of this fixture from the unmodified renderer at 742fd17, with the fixed stamp above.
-  assert.equal(createHash('sha256').update(html).digest('hex'), '3b5179ede4b782e53560f02b58aa8d5e0472819eb6fe2cfc6c802a554365e68c');
+  // Reference from the approved 17e9a1c renderer. Only omit appearance
+  // rules and the alternate return link for a panel opened from End to end.
+  const body = html.slice(html.indexOf('<body>'))
+    .replace(/<style>[\s\S]*?<\/style>/gu, '')
+    .replace(/<a class="close end-close"[^>]*>×<\/a>/gu, '')
+    .replace(/href="#end-(panel-\d+)" id="end-card-\d+"/gu, 'href="#$1"');
+  assert.equal(createHash('sha256').update(body).digest('hex'), 'd82c840c240c8f73321f41b408805dc95e42bdf6dff049350a0ff412443c1da9');
 });
 
 for (const [kind, title] of Object.entries(parts)) {

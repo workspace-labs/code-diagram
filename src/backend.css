@@ -14,13 +14,13 @@
 .back-wires svg { display: block; overflow: visible; }
 .back-wires polyline { fill: none; stroke: currentColor; }
 .back-wires .back-tip { fill: currentColor; }
-.back-no, .back-answer.no { color: var(--color-error, #e5412d); }
+.back-no, .back-answer.no { color: var(--color-error); }
 .back-on { color: var(--route); }
 .back-answer {
   position: absolute; font-size: 11px; font-weight: 500; line-height: 1;
   background: var(--page);
 }
-.back-answer.yes { color: var(--color-works, #55c26a); }
+.back-answer.yes { color: var(--color-works); }
 .back-place {
   left: var(--x, var(--wx)); top: var(--y, var(--wy));
   width: var(--width, var(--ww)); height: var(--height, var(--wh));

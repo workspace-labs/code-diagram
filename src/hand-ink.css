@@ -1,0 +1,195 @@
+/* Paint only the ink layer. The original HTML lays out text, receives focus,
+   provides hit areas and keeps its solid surface and accessible names. */
+.by-hand .shape-box, .by-hand .check-strip { position: relative; }
+.by-hand :is(.card, .shape-box, .sheet-card, .check-strip, .panel, .end-card) {
+  --frame: var(--pen-card);
+  --frame-color: var(--line);
+  border-color: transparent;
+}
+.by-hand .card.missing { --frame: var(--pen-missing); }
+.by-hand :is(.shape-key, .shape-returns, .back-end, .sheet-card, .end-data) { --frame-color: var(--quiet); }
+.by-hand :is(.shape-refusal, .end-stop) { --frame: var(--pen-pill); --frame-color: var(--color-error); }
+.by-hand :is(.shape-question, .end-check) { --frame: var(--pen-question); --frame-color: var(--text); }
+.by-hand .card::before, .by-hand .shape-box:not(.shape-open,.shape-question)::before,
+.by-hand .sheet-card::before, .by-hand .check-strip::before, .by-hand .panel::before,
+.by-hand .shape-question::after, .by-hand .end-card::after {
+  content: ""; pointer-events: none; position: absolute; inset: -2px;
+  background: var(--edge, var(--frame-color)); clip-path: none;
+  mask: var(--frame) center / 100% 100% no-repeat;
+}
+.by-hand :is(.shape-question, .end-check)::before { background: var(--page); }
+.by-hand .shape-question::after, .by-hand .end-check::after { z-index: -1; }
+.by-hand .shape-box.shape-open { border-color: transparent; }
+.by-hand .end-card.end-stop::after { background: var(--color-error); }
+.by-hand .end-wire .hand-pen, .by-hand .back-wires .hand-pen {
+  fill: none; stroke: currentColor; stroke-width: 1.2;
+  stroke-linejoin: round; stroke-linecap: round;
+}
+/* Nine-slice masks keep 14px corners across very long and very tall cards. */
+@supports (-webkit-mask-box-image-source: none) {
+  .by-hand .card::before, .by-hand .shape-box:not(.shape-open,.shape-question,.shape-refusal)::before,
+  .by-hand .sheet-card::before, .by-hand .check-strip::before, .by-hand .panel::before,
+  .by-hand .end-card:not(.end-check,.end-stop)::after {
+    mask: none;
+    -webkit-mask-box-image: var(--frame) 18 fill / 18px / 0 stretch;
+  }
+}
+
+/* Frontend and database wires occupy separate grid tracks. Give their ink a
+   few pixels of paint area while leaving every track and endpoint in place. */
+.by-hand .fe-horizontal, .by-hand .pair-across, .by-hand .across {
+  height: 5px; margin-bottom: -2px; border-color: transparent;
+  background: currentColor; mask: var(--pen-horizontal) center / 100% 100% no-repeat;
+}
+.by-hand .across { margin-top: -2px; margin-bottom: 0; }
+.by-hand .fe-vertical, .by-hand .pair-along, .by-hand .along {
+  width: 5px; margin-left: -2px; border-color: transparent;
+  background: currentColor; mask: var(--pen-vertical) center / 100% 100% no-repeat;
+}
+/* A layered mask includes every letter-free part of the wire in a single
+   paint, so it never clips away the source dot or the head at its far end. */
+.by-hand .fe-horizontal {
+  height: 12px; margin-bottom: -6px;
+  --start-dot: linear-gradient(transparent,transparent);
+  --head: linear-gradient(transparent,transparent);
+  mask: var(--pen-horizontal) center / 100% 6px no-repeat,
+        var(--start-dot) var(--start-side,left) center / 6px 6px no-repeat,
+        var(--head) var(--head-side,right) center / 9px 9px no-repeat;
+}
+.by-hand :is(.fe-start-left,.fe-start-right) { --start-dot: radial-gradient(circle,black 55%,transparent 70%); }
+.by-hand .fe-start-right { --start-side: right; }
+.by-hand .fe-tip-right { --head: var(--pen-tip); }
+.by-hand .fe-tip-left { --head: var(--pen-left-tip); --head-side: left; }
+.by-hand .fe-horizontal::before, .by-hand .fe-horizontal::after,
+.by-hand :is(.pair-across,.across)::after { content: none; }
+.by-hand :is(.pair-across,.across):is(.wire-end,.tip-right) {
+  height: 10px; margin-bottom: -5px;
+  mask: var(--pen-horizontal) center / 100% 5px no-repeat,
+        var(--head,var(--pen-left-tip)) var(--head-side,left) center / 9px 9px no-repeat;
+}
+.by-hand .across.wire-end { margin: -5px 0 0; }
+.by-hand .pair-across.tip-right { --head: var(--pen-tip); --head-side: right; }
+.by-hand .fe-crossing::after {
+  inset: -1px; border: 0; border-radius: 0; background: var(--route);
+  mask: var(--pen-bridge) center / 100% 100% no-repeat;
+}
+.by-hand .label-lead { mask: var(--pen-dashes) center / 100% 100% no-repeat; }
+
+.by-hand .connector { height: 6px; color: var(--route); background: none; }
+.by-hand .connector::after {
+  width: 10px; height: 10px; top: calc(50% - 5px);
+  border: 0; background: currentColor; mask: var(--pen-tip) center / contain no-repeat;
+}
+.by-hand .api-row .connector-entry { color: var(--quiet); background: none; }
+.by-hand .connector::before {
+  content: ""; position: absolute; inset: 0; background: currentColor;
+  mask: var(--pen-horizontal) center / 100% 6px no-repeat;
+}
+.by-hand .fail-run {
+  height: 5px; margin-bottom: -2px; border: 0; background: currentColor;
+  mask: var(--pen-horizontal) center / 100% 100% no-repeat;
+}
+.by-hand .fail-drop, .by-hand .fail-rise::before { border-color: transparent; }
+.by-hand .fail-drop::before, .by-hand .fail-rise::before {
+  content: ""; position: absolute; pointer-events: none; background: currentColor;
+  mask: var(--pen-horizontal) center var(--line-side,bottom) / 100% 5px no-repeat,
+        var(--pen-vertical) left center / 5px 100% no-repeat;
+}
+.by-hand .fail-drop::before { inset: -2px; }
+.by-hand .fail-rise::before { --line-side: top; }
+.by-hand .fail-rise::after {
+  width: 9px; height: 9px; top: calc(50% - 3px); border: 0; background: currentColor;
+  mask: var(--pen-tip) center / contain no-repeat;
+}
+
+.by-hand .card-row .card:not(.last-card)::after {
+  clip-path: none; mask: var(--pen-right) center / 100% 100% no-repeat;
+}
+.by-hand .card-row .card:nth-child(3)::after { mask-image: var(--pen-down); }
+.by-hand .shape-open::after {
+  height: 5px; border: 0; background: var(--route);
+  mask: var(--pen-horizontal) center / 100% 100% no-repeat;
+}
+
+@media (min-width: 861px) {
+  .by-hand .connector b { bottom: 6px; }
+  .by-hand .adjacent :is(.east,.west)::before {
+    margin-top: -2px; height: 5px; border: 0; background: currentColor;
+    mask: var(--pen-horizontal) center / 100% 100% no-repeat;
+  }
+  .by-hand .adjacent :is(.north,.south)::before {
+    margin-left: -2px; width: 5px; border: 0; background: currentColor;
+    mask: var(--pen-vertical) center / 100% 100% no-repeat;
+  }
+  .by-hand .adjacent .sheet-link::after {
+    height: 9px; width: 9px; border: 0; background: currentColor;
+    mask: var(--pen-tip) center / 100% 100% no-repeat;
+  }
+  .by-hand .adjacent .north::after { transform: rotate(-90deg); }
+  .by-hand .adjacent .south::after { transform: rotate(90deg); }
+}
+@media (max-width: 860px) {
+  .by-hand .chain .sheet-link::before {
+    margin-left: -2px; width: 5px; border: 0; background: var(--quiet);
+    mask: var(--pen-vertical) center / 100% 100% no-repeat;
+  }
+  .by-hand .chain .sheet-link::after, .by-hand .fail-drop::after {
+    height: 9px; width: 9px; border: 0; background: currentColor;
+    mask: var(--pen-tip) center / 100% 100% no-repeat; transform: rotate(90deg);
+  }
+  .by-hand .chain .up::after { transform: rotate(-90deg); }
+  .by-hand .connector { width: 6px; height: 32px; }
+  .by-hand .connector::before { mask: var(--pen-vertical) center / 6px 100% no-repeat; }
+  .by-hand .connector::after { top: auto; bottom: 0; right: -2px; }
+  .by-hand .shape-open::after { width: 5px; height: 8px; mask-image: var(--pen-vertical); }
+  .by-hand .checked-door .connector-pass, .by-hand .fail-drop { border-color: transparent; }
+  .by-hand .checked-door .connector-pass::before, .by-hand .fail-drop::before {
+    inset: -2px; height: auto; width: auto; border: 0; background: currentColor;
+    mask: var(--pen-horizontal) center top / 100% 5px no-repeat,
+          var(--pen-vertical) var(--bend-side,left) center / 5px 100% no-repeat;
+  }
+  .by-hand .fail-drop::before { --bend-side: right; }
+  .by-hand .checked-door .connector-pass { width: 50%; height: 28px; }
+  .by-hand .checked-door .connector-pass::before {
+    top: -10px;
+    mask: var(--pen-vertical) right top / 5px 10px no-repeat,
+          var(--pen-horizontal) center 8px / 100% 5px no-repeat,
+          var(--pen-vertical) left bottom / 5px calc(100% - 8px) no-repeat;
+  }
+  .by-hand .checked-door .connector-pass::after { top: auto; bottom: 0; }
+}
+@media (max-width: 720px) {
+  .by-hand .card-row:nth-child(n) .card::after { mask-image: var(--pen-down); }
+}
+
+/* The document's section rules and the legend use the same pen as the map. */
+.by-hand :is(header, .fe-band, .back-container, .fe-page, .panel section, .diagram-page, .api-row, .key-row) {
+  position: relative;
+}
+.by-hand :is(header, .fe-page) { border-bottom-color: transparent; }
+.by-hand :is(.fe-band, .back-container, .panel section, .diagram-page + .diagram-page, .end-band) {
+  border-top-color: transparent;
+}
+.by-hand :is(header, .fe-page)::after,
+.by-hand :is(.fe-band, .back-container, .panel section, .diagram-page + .diagram-page, .end-band)::before {
+  content: ""; pointer-events: none; position: absolute; inset: -2px 0 auto; height: 5px;
+  background: var(--line); mask: var(--pen-horizontal) left center / 180px 5px repeat-x;
+}
+.by-hand :is(header, .fe-page)::after { inset: auto 0 -2px; }
+.by-hand .end-band[data-band=server] { border-color: transparent; }
+.by-hand .end-band[data-band=server]::before {
+  inset: -2px; height: auto; mask: var(--pen-card) center / 100% 100% no-repeat;
+}
+.by-hand .end-key :is(.mark-on,.mark-no) {
+  height: 5px; mask: var(--pen-horizontal) center / 100% 100% no-repeat;
+}
+.by-hand .end-step::before {
+  width: 5px; mask: var(--pen-vertical) center / 100% 100% no-repeat;
+}
+@media (max-width: 860px) {
+  .by-hand :is(.api-row,.key-row):not(:last-child) { border-bottom-color: transparent; }
+  .by-hand :is(.api-row,.key-row):not(:last-child)::after {
+    content: ""; pointer-events: none; position: absolute; inset: auto 0 -2px; height: 5px;
+    background: var(--line); mask: var(--pen-horizontal) left center / 180px 5px repeat-x;
+  }
+}

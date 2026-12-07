@@ -26,16 +26,16 @@
   border: 1px solid var(--line); border-radius: 999px;
   font: 500 12.5px/1.4 Outfit,sans-serif; cursor: pointer; overflow-wrap: anywhere;
 }
-.end-filter :checked + span { background: var(--text); border-color: var(--text); color: var(--page); }
+.end-filter :checked + span { background: var(--text); border-color: var(--text); color: var(--on-main); }
 .end-filter :focus-visible + span { outline: 2px solid var(--route); outline-offset: 2px; }
 .end-key { padding: 0; margin: 0; list-style: none; gap: 4px 16px; }
 .end-key li { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--quiet); }
 .end-key i { display: inline-block; width: 13px; height: 11px; border: 1px solid var(--quiet); border-radius: 3px; }
-.end-key .mark-step { border-color: #55c26a; }
-.end-key .mark-stop { border-color: #e5412d; border-radius: 999px; }
+.end-key .mark-step { border-color: var(--color-works); }
+.end-key .mark-stop { border-color: var(--color-error); border-radius: 999px; }
 .end-key .mark-check { border: 0; background: var(--text); clip-path: polygon(20% 0,80% 0,100% 50%,80% 100%,20% 100%,0 50%); }
 .end-key .mark-on, .end-key .mark-no { width: 18px; height: 1px; border: 0; background: var(--route); }
-.end-key .mark-no { background: #e5412d; }
+.end-key .mark-no { background: var(--color-error); }
 .end-chart { grid-column: 1 / -1; container: end-chart / inline-size; }
 .end-map { position: relative; height: var(--wide-height); max-width: var(--max-map); margin-inline: auto; }
 .end-position { position: absolute; left: var(--dx); top: var(--dy); width: var(--dw); height: var(--dh); }
@@ -62,10 +62,10 @@
 .end-step { padding-left: 16px; }
 .end-step::before {
   content: ''; position: absolute; top: calc(50% - 8px); left: 5px;
-  width: 2px; height: 16px; border-radius: 99px; background: var(--step,#55c26a);
+  width: 2px; height: 16px; border-radius: 99px; background: var(--step,var(--color-works));
 }
 .end-card.end-data { border-color: var(--edge,var(--quiet)); }
-.end-card.end-stop { border-radius: 999px; border-color: #e5412d; text-align: center; }
+.end-card.end-stop { border-radius: 999px; border-color: var(--color-error); text-align: center; }
 .end-card.end-check { border: 0; isolation: isolate; border-radius: 0; background: none; text-align: center; padding-inline: 20px; }
 .end-check::before, .end-check::after {
   content: ''; position: absolute; inset: 0; z-index: -1; background: var(--edge,var(--text));
@@ -76,11 +76,19 @@
 .end-wires { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; }
 .end-phone { display: none; }
 .end-wire { color: var(--route); }
-.end-wire.end-no { color: #e5412d; }
+.end-wire.end-no { color: var(--color-error); }
 .end-wire .end-line { fill: none; stroke: currentColor; stroke-width: 1.25; }
 .end-tip { fill: currentColor; }
-.end-wire text { font: 500 12px Outfit,sans-serif; text-anchor: middle; dominant-baseline: central; fill: #55c26a; }
-.end-no text { fill: #e5412d; }
+.end-wire text { font: 500 12px Outfit,sans-serif; text-anchor: middle; dominant-baseline: central; fill: var(--color-works); }
+.end-no text { fill: var(--color-error); }
+/* Mask the server grid just beneath the letters. The rest of the route stays visible. */
+.end-no text, .light .end-wire text {
+  paint-order: stroke fill;
+  stroke: var(--page);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.light .end-band h3 { background: var(--page); }
 @media (max-width: 800px) {
   .end-page { grid-template-columns: minmax(0,1fr); }
   .end-tools { justify-items: start; }

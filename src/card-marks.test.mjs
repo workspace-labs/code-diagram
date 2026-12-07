@@ -79,7 +79,7 @@ test('all, some and no agreements reach every box, its panel, and its compact co
     const strip = html.slice(html.indexOf('</header>'), html.indexOf('<section class="diagram-page'));
     const summary = n === originals ? all : n === 0 ? none : 'A fresh agent agreed with ' + n + ' cards. The other ' + (originals - n) + ' show FILE FOUND ONLY.';
     for (const word of [n + ' OF ' + originals + ' CHECKED', summary, honesty]) assert.ok(strip.includes(word), word);
-    const links = [...html.matchAll(/<a\b([^>]*\bhref="#panel-(\d+)"[^>]*)>([\s\S]*?)<\/a>/gu)];
+    const links = [...html.matchAll(/<a\b([^>]*\bhref="#(?:end-)?panel-(\d+)"[^>]*)>([\s\S]*?)<\/a>/gu)];
     assert.equal(links.filter(([, attrs]) => attrs.includes('id="card-')).length, originals);
     assert.equal(links.filter(([, attrs]) => attrs.includes('data-ref=')).length, 4);
     for (const [, attrs, number, body] of links) assertMark(body, accepted.has(Number(number)), attrs);
@@ -114,7 +114,7 @@ function inspect(frame) {
   const main = doc.querySelector('main');
   const pill = doc.querySelector('.check-count');
   const failures = [];
-  const marks = [...main.querySelectorAll('a[href^="#panel-"] .check-mark')];
+  const marks = [...main.querySelectorAll('a .check-mark')];
   for (const mark of marks) {
     mark.scrollIntoView({ block: 'center', inline: 'nearest' });
     const link = mark.closest('a');
@@ -172,11 +172,15 @@ test('Chrome paints readable marks and circular proof links at desktop and phone
   const { folder, model } = await fixture(t);
   const every = entries(await renderPage(model));
   const scenarios = [[], every.slice(0, 1), every];
-  for (const [i, agreed] of scenarios.entries()) {
-    await writeFile(path.join(folder, i + '.html'), await renderPage(model, undefined, agreed));
+  const views = [];
+  for (const style of ['clean', 'by-hand']) {
+    for (const [i, agreed] of scenarios.entries()) {
+      const name = style + '-' + i + '.html';
+      await writeFile(path.join(folder, name), await renderPage(model, undefined, agreed, { style }));
+      for (const width of [1512, 390]) views.push({ name, style, width, i });
+    }
   }
-  const views = [1512, 390].flatMap(width => scenarios.map((_, i) => ({ width, i })));
-  const frames = views.map(({ width, i }) => '<iframe sandbox="allow-same-origin" width="' + width + '" height="844" src="' + i + '.html"></iframe>');
+  const frames = views.map(({ width, name }) => '<iframe sandbox="allow-same-origin" width="' + width + '" height="844" src="' + name + '"></iframe>');
   const harness = path.join(folder, 'probe.html');
   await writeFile(harness, '<!doctype html>' + frames.join('') + '<pre id="result"></pre><script>onload=async()=>{try{' +
     'const frames=[...document.querySelectorAll("iframe")];await Promise.all(frames.map(f=>f.contentDocument.fonts.ready));' +
@@ -197,7 +201,7 @@ test('Chrome paints readable marks and circular proof links at desktop and phone
   assert.equal(measurements.length, views.length);
   const cramped = [];
   for (const [index, page] of measurements.entries()) {
-    const { width, i } = views[index];
+    const { style, width, i } = views[index];
     assert.equal(page.width, width);
     assert.ok(page.contentWidth <= page.width);
     assert.equal(page.count, 35);
@@ -208,7 +212,7 @@ test('Chrome paints readable marks and circular proof links at desktop and phone
     assert.ok(info.opened, 'hitting the info circle opens the source panel for that arrow');
     const radius = info.radius.endsWith('%') ? parseFloat(info.radius) * info.width / 100 : parseFloat(info.radius);
     if (Math.abs(info.width - info.height) > .5 || info.width < 15 || radius < info.width / 2 - .5) {
-      cramped.push(page.text + ' at ' + width + ': info ' + info.width + ' × ' + info.height + ', radius ' + info.radius);
+      cramped.push(style + ' ' + page.text + ' at ' + width + ': info ' + info.width + ' × ' + info.height + ', radius ' + info.radius);
     }
     assert.equal(page.compact.length, 4);
     assert.ok(page.compact.some(box => box.stop), 'the negative branch has a compact stop');
@@ -216,7 +220,7 @@ test('Chrome paints readable marks and circular proof links at desktop and phone
       // Reserve visible space between the painted pill and both the outline
       // and lettering. Four pixels from the outside leaves room for a 1px edge.
       if (edge < 4 || words.some(word => word.gap < 2 || word.clipped || word.textHeight < 10)) {
-        cramped.push(page.text + ' at ' + width + ': ' + ref + ' edge ' + edge + ', words ' + JSON.stringify(words));
+        cramped.push(style + ' ' + page.text + ' at ' + width + ': ' + ref + ' edge ' + edge + ', words ' + JSON.stringify(words));
       }
     }
   }
