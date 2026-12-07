@@ -56,7 +56,8 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 - **Covers:** M8, TRD: Brain (full redraw)
 - **How we know it works:** SmartRoute's diagram shows the date and the code version it was read from at the top. Change one file in the copy and save a new code version, then ask the agent about the diagram: it says "This diagram is older than the code" and draws everything again. In a copy with no git, the diagram shows the date only.
   - Changed 2026-12-07: the clinic → the SmartRoute copy, because the clinic is removed.
-- **Status:** not started
+- **Built:** Each diagram carries its draw date, saved code version when available and a note about any unsaved changes. The agent reads the code and redraws every page if the diagram is older or if both readings have unsaved changes at the same commit.
+- **Status:** ✅ checked 2026-12-07
 
 ### Step 8: The fresh-agent check, the marks and the count
 - **Covers:** M7, TRD: Brain (fresh-agent check), TRD: AI part (When it is wrong)

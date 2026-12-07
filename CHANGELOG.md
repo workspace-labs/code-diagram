@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Every diagram shows when it was drawn, its saved code version when available, and whether the project had unsaved changes. The drawing tool can compare an existing diagram with the project. When both readings have unsaved changes at the same commit, it reports that it cannot confirm the diagram and the agent redraws every page.
+
 - Added the optional End to end page. Named journeys connect boxes from the part pages and open their original source panels. Offline path buttons show one journey, every journey, or the decisions where a request can stop.
 
 - Added Frontend and Backend to the scrolling diagram. Screen links, shared pieces, page addresses, server decisions, stops and outcomes each open their own source lines. A list written before these pages were added still draws the same HTML.

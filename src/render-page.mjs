@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { renderShape } from './page-shapes.mjs';
 import { endCatalog } from './end-model.mjs';
 import { renderEnd } from './end-drawing.mjs';
+import { renderDiagramStamp } from './diagram-stamp.mjs';
 
 function text(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -105,7 +106,7 @@ function scrollingSections(part, pages, overview, panels) {
   }).join('\n');
 }
 
-export async function renderPage({ project, part, pages }) {
+export async function renderPage({ project, part, pages }, version) {
   const [css, font, license, overviewCss] = await Promise.all([
     readFile(new URL('./diagram.css', import.meta.url), 'utf8'),
     readFile(new URL('../docs/fonts/Outfit.woff2', import.meta.url), 'base64'),
@@ -146,7 +147,7 @@ export async function renderPage({ project, part, pages }) {
   </style>
 </head>
 <body>
-  <header><h1>${text(project)} <span>— how it works inside</span></h1></header>
+  <header><h1>${text(project)} <span>— how it works inside</span></h1>${version ? renderDiagramStamp(version) : ''}</header>
   <main${pages ? ' class="scrolling"' : ''}>
     ${content}
   </main>

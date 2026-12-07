@@ -103,7 +103,14 @@ test('thirty doors, fifteen linked sheets of twenty-five columns, and thirty key
   verifyPanelLinks(html);
 });
 
-test('both earlier list formats match the complete HTML from the approved baseline', async t => {
+// Keep the approved fingerprints. Only the new title-bar paragraph may differ.
+function earlierHtmlHash(html) {
+  const stamp = /(?<=<\/h1>)<p class="hint file" id="diagram-stamp" [^<>]+>Drawn [^<>]+<\/p>(?=<\/header>)/gu;
+  assert.equal([...html.matchAll(stamp)].length, 1);
+  return createHash('sha256').update(html.replace(stamp, '').replaceAll('\r\n', '\n')).digest('hex');
+}
+
+test('both earlier list formats match the complete HTML from the approved baseline except the date line', async t => {
   const card = { title: 'Frontend', description: 'Draw the palette.', ...proof };
   const cases = [
     [{ overview: overview(['Frontend']) }, '27422706404f3a75912afc3caaaecbd3a6f65924de8817f7db238a042e2a37f7'],
@@ -111,8 +118,7 @@ test('both earlier list formats match the complete HTML from the approved baseli
   ];
   for (const [variant, expected] of cases) {
     const html = await draw(t, { project: 'Paint', ...variant }, 'draw the palette\n');
-    const hash = createHash('sha256').update(html.replaceAll('\r\n', '\n')).digest('hex');
-    assert.equal(hash, expected);
+    assert.equal(earlierHtmlHash(html), expected);
   }
 });
 
@@ -121,8 +127,7 @@ test('the earlier scrolling format still draws the complete approved HTML', asyn
     keys: [key(0)], api: [door(1)], database: { sheets: [sheet(0, 1)], links: [] },
   } };
   const html = await draw(t, list);
-  const hash = createHash('sha256').update(html.replaceAll('\r\n', '\n')).digest('hex');
-  assert.equal(hash, '6c393006092f9f62816eff0f7f1ffedd51df7c5448cf20b154014e9588e707df');
+  assert.equal(earlierHtmlHash(html), '6c393006092f9f62816eff0f7f1ffedd51df7c5448cf20b154014e9588e707df');
 });
 
 test('all five detail pages follow the overview in reading order, regardless of list order', async t => {
@@ -136,7 +141,7 @@ test('all five detail pages follow the overview in reading order, regardless of 
     const html = await draw(t, scrolling(included));
     if (included === pages) {
       // The complete six-page file rendered by 915f46e, including its CSS.
-      assert.equal(createHash('sha256').update(html.replaceAll('\r\n', '\n')).digest('hex'),
+      assert.equal(earlierHtmlHash(html),
         '540ef67415a90e0007fd66cef8f32e7d09d08d9bffcdabbcb6e9c6ae1fe80ef3');
     }
     const expected = ['What this project has', ...partNames.filter(part => Object.keys(included).some(k => pageNames[k] === part))];

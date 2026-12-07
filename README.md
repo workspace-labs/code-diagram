@@ -16,7 +16,19 @@ node src/draw.mjs "/path/to/project" "/path/to/cards.json" "/path/to/diagram.htm
 
 Choose an existing output folder and a fresh filename. If the list has problems, the tool numbers the reasons and leaves the output alone. A valid list produces one Dark and Clean diagram.
 
+Under the title, the diagram shows the day it was drawn and the project's short Git commit name. It says when the project also had changes outside that commit. In a project with no saved versions, it shows the date and explains why there is no version. The tool reads these facts itself. Keep the list and diagram outside the project so saving them does not count as a project change.
+
 The tool copies the selected lines with their original numbers. It replaces recognized secrets with `[hidden]` and adds a note to each panel whose source lines were masked. A secret stored only under an ordinary name with no recognizable key shape stays visible, so check the panels before sharing the diagram. This file contains lines of your code. Share it only with people who may see them.
+
+## Check an existing diagram
+
+```sh
+node src/draw.mjs --check "/path/to/project" "/path/to/diagram.html"
+```
+
+The tool prints one sentence. It confirms a match when the saved commit is the same and Git saw no unsaved changes on either reading. A different commit or a change between clean and unsaved means the diagram is older. If the commit is the same and both readings have unsaved changes, the tool cannot confirm whether they were the same edits. For an older or unconfirmed diagram, the agent says “This diagram is older than the code.” and reads the code again to redraw every page.
+
+A diagram made before this feature, or one without a readable code version, cannot be compared. If checking the files would require running a project's Git helper, the diagram shows the commit when available and says that unsaved changes could not be checked.
 
 Run the tool’s tests with `node --test`. To include the screen-arrow and End to end checks in a real browser at 1512 px and 390 px, set `BROWSER_BIN` to the path of an installed Chromium or Google Chrome executable. Tested on a Mac only.
 
