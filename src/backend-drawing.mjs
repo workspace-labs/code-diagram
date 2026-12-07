@@ -30,9 +30,9 @@ function nodeAt(slot, group, box) {
   const kind = node.step ? 'step' : node.end ? 'end' : 'question';
   const css = 'shape-box back-card ' + (node.question ? 'shape-question' : 'back-' + kind);
   const label = name ? `<h3 class="back-name" title="${escape(name)}">${escape(name)}</h3>` : '';
-  const main = `<div class="back-place" style="${placement(wide, narrow, group)}">${label}${box(item.title, item.description, item.proof, css)}</div>`;
+  const main = `<div class="back-place" style="${placement(wide, narrow, group)}">${label}${box(item.title, item.description, item.proof, css, undefined, item)}</div>`;
   if (!node.no) return main;
-  return main + `<div class="back-place" style="${placement(wide.stop, narrow.stop, group)}">${box(node.no.title, node.no.description, node.no.proof, 'shape-box back-card shape-refusal')}</div>`;
+  return main + `<div class="back-place" style="${placement(wide.stop, narrow.stop, group)}">${box(node.no.title, node.no.description, node.no.proof, 'shape-box back-card shape-refusal', undefined, node.no)}</div>`;
 }
 
 export function drawBackendGroup(group, box) {

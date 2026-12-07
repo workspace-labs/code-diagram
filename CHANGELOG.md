@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added the optional End to end page. Named journeys connect boxes from the part pages and open their original source panels. Offline path buttons show one journey, every journey, or the decisions where a request can stop.
+
 - Added Frontend and Backend to the scrolling diagram. Screen links, shared pieces, page addresses, server decisions, stops and outcomes each open their own source lines. A list written before these pages were added still draws the same HTML.
 
 - After first-page approval, a list can draw API doors, database sheets and links, and key names and uses in one scrolling offline file. Each fact opens its source lines. The layout adapts to phone width and the tool gives numbered reasons for unsupported lists. Earlier lists keep their original output.

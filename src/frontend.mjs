@@ -69,7 +69,7 @@ function screenGraph(data, box) {
   const screens = new Map(data.screens.map(s => [s.id, s]));
   const card = id => {
     const s = screens.get(id);
-    return box(s.title, s.description, s.proof, 'shape-box fe-screen');
+    return box(s.title, s.description, s.proof, 'shape-box fe-screen', undefined, s);
   };
   return frontendGroups(data).map(group => {
     if (group.isolated) return `<div class="fe-cards">${group.isolated.map(card).join('')}</div>`;

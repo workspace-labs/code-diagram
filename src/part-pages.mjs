@@ -3,6 +3,7 @@
 import { databaseLayoutProblem } from './sheet-layout.mjs';
 import { prepareFrontend } from './frontend.mjs';
 import { prepareBackend } from './backend.mjs';
+import { prepareEndToEnd, resolveEndToEnd } from './end-model.mjs';
 
 const partNames = { frontend: 'Frontend', backend: 'Backend', api: 'API', database: 'Database', keys: 'Keys and secrets' };
 
@@ -138,10 +139,10 @@ export function preparePages(list) {
     return db;
   }
 
-  const input = fields(list.pages, Object.keys(partNames), 'The pages');
+  const input = fields(list.pages, [...Object.keys(partNames), 'endToEnd'], 'The pages');
   // Older scrolling lists could only describe the last three parts, even
   // when the approved overview showed a frontend and a backend.
-  const hasNewPages = Object.hasOwn(input, 'frontend') || Object.hasOwn(input, 'backend');
+  const hasNewPages = ['frontend', 'backend', 'endToEnd'].some(name => Object.hasOwn(input, name));
   const helpers = { fields, text, rows, proof, unique, problems };
   const overview = Array.isArray(list.overview?.cards) ? list.overview.cards : [];
   for (const [name, title] of Object.entries(partNames)) {
@@ -170,6 +171,9 @@ export function preparePages(list) {
       unique(names, 'A key with the same name and source');
     }
   }
+  if (Object.hasOwn(input, 'endToEnd')) {
+    pages.endToEnd = prepareEndToEnd(input.endToEnd, pages, helpers);
+  }
   return { pages, proofs, words, problems };
 }
 
@@ -182,5 +186,8 @@ export function resolvePages(pages, proofs, hide) {
     if (typeof value === 'string') return ['id', 'from', 'to'].includes(field) ? value : hide(value);
     return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, visit(item, name)]));
   }
-  return visit(pages);
+  const { endToEnd, ...parts } = pages;
+  const resolved = visit(parts);
+  if (endToEnd) resolved.endToEnd = resolveEndToEnd(endToEnd, proofs, hide);
+  return resolved;
 }

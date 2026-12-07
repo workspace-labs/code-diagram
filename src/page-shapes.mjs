@@ -19,7 +19,7 @@ function cell(item, label, kind, box) {
     ${item.description ? `<span class="box-description">${escape(item.description)}</span>` : ''}</span>` : undefined;
   return `<div class="shape-cell cell-${kind}">
     <span class="mobile-label">${label}</span>
-    ${box(item.title, item.description, item.proof, 'shape-box shape-' + kind, openWords)}
+    ${box(item.title, item.description, item.proof, 'shape-box shape-' + kind, openWords, item)}
   </div>`;
 }
 
@@ -48,7 +48,7 @@ function keyRows(rows, box) {
 
 function sheetCard(sheet, box) {
   const name = box(sheet.name, undefined, sheet.proof, 'sheet-name',
-    `<span>${escape(sheet.name)}</span><small>SHEET</small>`);
+    `<span>${escape(sheet.name)}</span><small>SHEET</small>`, sheet);
   const columns = sheet.columns.map(col => box(col.name, col.meaning, col.proof, 'sheet-column',
     `<span>${escape(col.name)}</span><span>${escape(col.meaning)}</span>`));
   return `<div class="sheet-card">${name}${columns.join('')}</div>`;

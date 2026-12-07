@@ -134,6 +134,11 @@ test('all five detail pages follow the overview in reading order, regardless of 
   const pages = { keys: [key(0)], backend, database: { sheets: [sheet(0, 1)], links: [] }, frontend, api: [door(1)] };
   for (const included of [pages, { backend, keys: pages.keys }, { frontend }]) {
     const html = await draw(t, scrolling(included));
+    if (included === pages) {
+      // The complete six-page file rendered by 915f46e, including its CSS.
+      assert.equal(createHash('sha256').update(html.replaceAll('\r\n', '\n')).digest('hex'),
+        '540ef67415a90e0007fd66cef8f32e7d09d08d9bffcdabbcb6e9c6ae1fe80ef3');
+    }
     const expected = ['What this project has', ...partNames.filter(part => Object.keys(included).some(k => pageNames[k] === part))];
     const names = [...html.matchAll(/<h2 id="page-\d+">([^<]+)<\/h2>/gu)].map(m => m[1]);
     assert.deepEqual(names, expected);

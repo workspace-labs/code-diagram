@@ -160,7 +160,47 @@ Set `pages.keys` to a list. In each row use the key's code name, the place it li
 }
 ```
 
+### End to end
+
+Add `pages.endToEnd` after choosing the main journeys. Each path has a button `name` and a list of `boxes` in request order. Two to four journeys are usually enough. The last page draws a shared box or connection once, even when several paths use it.
+
+Name a box by its position in the **input list**, counting from 1. For example, `frontend.2` means the second entry in `pages.frontend.screens`. If you reorder the part list, recheck your references.
+
+- `api.1.caller` or `api.1.door` uses the caller or door in the first API row.
+- `frontend.1` uses the first screen.
+- `backend.1` uses the first node in the Backend list. For a question, `backend.1.no` uses its stop.
+- `database.1` uses the first sheet. `keys.1` uses the key in the first Keys row.
+
+Keep each title, description and proof on the original part page. Add a missing box there before naming it in a journey. The compact card opens the same panel. A question brings its red stop with it. To show a journey that ends at that stop, name the question and then its stop as the last box.
+
+Use `links` for consecutive boxes whose connection the part pages do not already show. Give each link its direction and the file and lines showing that connection. A Frontend arrow, a Backend path connection, an API caller entering its door, or a Database link can be followed in the direction already drawn. You can omit `links` when all connections come from the part pages.
+
+```json
+{
+  "paths": [
+    {
+      "name": "Read a colour",
+      "boxes": ["api.1.caller", "frontend.1", "backend.1", "backend.2", "backend.3"]
+    }
+  ],
+  "links": [
+    {
+      "from": "api.1.caller", "to": "frontend.1",
+      "proof": { "file": "menu.js", "startLine": 2, "endLine": 4 }
+    },
+    {
+      "from": "frontend.1", "to": "backend.1",
+      "proof": { "file": "screens.js", "startLine": 3, "endLine": 4 }
+    }
+  ]
+}
+```
+
+Give each journey a distinct name. “Everything” and “Where it stops” belong to the built-in controls. Use each box at most once in a journey. If the tool cannot place the boxes and route their arrows clearly on desktop and phone, it gives a numbered reason. Choose fewer boxes or fewer paths and draw again.
+
 ### Readable sizes
+
+End to end accepts 1–12 paths with 2–64 boxes per path. The drawing has room for up to 80 distinct cards, including automatic stops, 96 distinct arrows and 10 successive server columns. A crowded join can reach the space limit sooner.
 
 The Frontend page can hold 1–64 screens, up to 96 arrows, 64 shared pieces and 96 page addresses. Each arrow must point to a different screen. List a given direction between two screens once.
 

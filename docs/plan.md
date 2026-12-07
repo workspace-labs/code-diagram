@@ -49,7 +49,8 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 - **Covers:** M4
 - **How we know it works:** The last page of SmartRoute's diagram shows the whole project on one page: who uses it, the screens, the doors, the checks, where a request stops, and what is saved. The path buttons light one path and fade the rest, with no JavaScript. Every card on this page is also a card on one of the part pages, with the same file behind it.
   - Changed 2026-12-07: the clinic's diagram → SmartRoute's diagram, because the clinic is removed.
-- **Status:** not started
+- **Built:** End to end follows named journeys through compact copies of the part-page boxes. Each copy opens its original source panel. The buttons show all journeys, one journey or the decisions and stops. Arrows follow existing connections or carry their own checked file and lines.
+- **Status:** ✅ checked 2026-12-07
 
 ### Step 7: The date and the code version
 - **Covers:** M8, TRD: Brain (full redraw)

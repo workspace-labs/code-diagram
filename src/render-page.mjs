@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { renderShape } from './page-shapes.mjs';
+import { endCatalog } from './end-model.mjs';
+import { renderEnd } from './end-drawing.mjs';
 
 function text(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -64,8 +66,13 @@ const shapes = [
 
 function scrollingSections(part, pages, overview, panels) {
   let cardIndex = part.cards.length;
-  function box(title, description, proof, cssClass, innerHtml) {
+  // Identity distinguishes two boxes even when their titles and evidence match.
+  const originals = new Map();
+  function box(title, description, proof, cssClass, innerHtml, item) {
     const index = cardIndex++;
+    if (pages.endToEnd && item) {
+      originals.set(item, { title, description: description || proof.file, panelId: 'panel-' + (index + 1) });
+    }
     panels.push(panel({ ...proof, title, description: description || title }, index));
     const words = innerHtml ?? `<span class="box-title">${text(title)}</span>${
       description ? `<span class="box-description">${text(description)}</span>` : ''}`;
@@ -78,10 +85,15 @@ function scrollingSections(part, pages, overview, panels) {
   for (const [kind, name, summary] of shapes) {
     if (pages[kind]) sections.push([name, summary, renderShape(kind, pages[kind], box)]);
   }
-  return sections.map(([name, summary, content], index) => {
+  if (pages.endToEnd) {
+    const { boxes } = endCatalog(pages);
+    const drawing = renderEnd(pages.endToEnd, id => originals.get(boxes.get(id).item));
+    sections.push(['End to end', 'Follow a request from the person who starts it to its result.', drawing, ' end-page']);
+  }
+  return sections.map(([name, summary, content, extraClass = ''], index) => {
     const n = index + 1;
     const position = `${n} of ${sections.length}${n < sections.length ? ' · scroll down for the next' : ''}`;
-    return `<section class="diagram-page" aria-labelledby="page-${n}">
+    return `<section class="diagram-page${extraClass}" aria-labelledby="page-${n}">
       <div class="page-heading">
         <span class="page-number" aria-hidden="true">${n}</span>
         <h2 id="page-${n}">${text(name)}</h2>
@@ -115,6 +127,7 @@ export async function renderPage({ project, part, pages }) {
   const styles = ['scrolling.css', 'page-shapes.css'];
   if (pages?.frontend) styles.push('frontend.css');
   if (pages?.backend) styles.push('backend.css');
+  if (pages?.endToEnd) styles.push('end.css');
   const scrollCss = pages ? (await Promise.all(styles.map(file =>
     readFile(new URL(file, import.meta.url), 'utf8')))).join('\n') : '';
   return `<!doctype html>
