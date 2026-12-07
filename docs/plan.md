@@ -87,10 +87,11 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
   - Changed 2026-12-07: no hero picture → the README opens with a hero picture he chose from three designs, because every skill he publishes has one.
   - Changed 2026-12-07: the examples run on the clinic, and the hero made from the clinic's diagram → the examples run on a fresh SmartRoute copy, nothing of SmartRoute enters the repository, and what the hero shows is his choice, because the clinic is removed.
 - **Built:** Version 0.1.0 installs from one folder with its drawing tool, reference and licensed fonts. The install guide, four examples and return to the earlier release were tried on the Mac. The README opens with the hero picture Mohammad chose from five designs (design E): the skill's diagram of its own code, with an open panel showing the real lines.
-- **Status:** ◐ waiting for your check (ran: 123 Node tests with browser checks, all earlier lists, Step 10 byte comparisons, four installed-skill examples, a release rollback and the repository searches, 2026-12-07)
+- **Status:** ✅ checked 2026-12-08
 
 ### Step 12: Make it public
 - **Covers:** TRD: How the code is written (Kept in)
 - **How we know it works:** Only after Mohammad says "make it public": the repository is created under workspace-labs on GitHub and the code is pushed. The public page shows the README and the first release, and installing the skill from that page on another computer draws a diagram of a project there.
   - Changed 2026-12-07: the public page shows the clinic example and draws the clinic → it shows no example project and draws a project on that computer, because the clinic is removed.
-- **Status:** not started
+- **Built:** Mohammad said to make it public once it had been tested on his Windows computer and passed; it passed there on 2026-12-08 and he confirmed. The repository under workspace-labs is public with the README and the first release, 0.1.0. Before that, the skill was installed from the private repository on the Windows computer and drew a diagram of a project there.
+- **Status:** ◐ waiting for your check (the public page and an install from it, 2026-12-08)
