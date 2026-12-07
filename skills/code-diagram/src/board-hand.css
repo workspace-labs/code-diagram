@@ -1,0 +1,52 @@
+/* Paint over the existing border box. The map still positions its own cards
+   and the written panel, including the panel's in-flow layout on phones. */
+.by-hand .composed-board :is(.board-frame,.board-done) { position:relative; }
+.by-hand .composed-board :is(.board-frame,.board-box,.board-written,.board-done) {
+  border-color:transparent;
+}
+.by-hand .composed-board :is(.board-frame,.board-box,.board-written,.board-done)::before {
+  content:''; position:absolute; pointer-events:none; inset:-2px;
+  background:var(--board-edge,var(--line));
+}
+@supports not (-webkit-mask-box-image-source:none) {
+  .by-hand .composed-board :is(.board-frame,.board-box,.board-written,.board-done)::before {
+    --cap:min(50%,var(--corner,18px));
+    --run:max(0px,calc(100% - 2 * var(--corner,18px)));
+    mask:
+      var(--tile-top-left) left top / var(--cap) var(--cap) no-repeat,
+      var(--tile-top-middle) center top / var(--run) var(--cap) no-repeat,
+      var(--tile-top-right) right top / var(--cap) var(--cap) no-repeat,
+      var(--tile-middle-left) left center / var(--cap) var(--run) no-repeat,
+      var(--tile-middle-right) right center / var(--cap) var(--run) no-repeat,
+      var(--tile-bottom-left) left bottom / var(--cap) var(--cap) no-repeat,
+      var(--tile-bottom-middle) center bottom / var(--run) var(--cap) no-repeat,
+      var(--tile-bottom-right) right bottom / var(--cap) var(--cap) no-repeat;
+  }
+}
+@supports (-webkit-mask-box-image-source:none) {
+  .by-hand .composed-board :is(.board-frame,.board-box,.board-written,.board-done)::before {
+    mask:none;
+    -webkit-mask-box-image:var(--pen-card) 18 fill / var(--corner,18px) / 0 stretch;
+  }
+}
+.by-hand .composed-board .board-done { --corner:6px; }
+.by-hand .composed-board .board-numbers { --corner:11px; }
+
+/* These links have always been plain lines of text inside a framed band. */
+.by-hand .composed-board :is(.board-statement,.board-caption,.board-number,.board-write-line)::before {
+  content:none;
+}
+.by-hand .composed-board :is(.board-sheet,.board-data-node)::before { background:var(--board-edge,var(--data-edge)); }
+.by-hand .composed-board .board-service::before { background:var(--board-edge,var(--quiet)); }
+.by-hand .composed-board .board-stop::before {
+  background:var(--color-error);
+  -webkit-mask-box-image:none; mask:var(--pen-pill) center / 100% 100% no-repeat;
+}
+/* Keep the clipped face behind the question, as on the part boards. */
+.by-hand .composed-board .board-check::before {
+  inset:0; background:var(--page); -webkit-mask-box-image:none; mask:none;
+}
+.by-hand .composed-board .board-check::after {
+  inset:-1px; pointer-events:none; background:var(--board-edge,var(--text));
+  clip-path:none; mask:var(--pen-question) center / 100% 100% no-repeat;
+}

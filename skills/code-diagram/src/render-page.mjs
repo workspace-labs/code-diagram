@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { makeCardChecks } from './card-checks.mjs';
 import { checkMark, checkStrip, checkNote } from './check-drawing.mjs';
-import { handInkCss } from './hand-ink.mjs';
+import { boardCardTilesCss, handInkCss } from './hand-ink.mjs';
 import { registerPart } from './part-panel-order.mjs';
 import { boardContext } from './part-board-frame.mjs';
 import { renderGraphBoard } from './graph-boards.mjs';
@@ -210,6 +210,9 @@ export async function renderPage({ project, part, pages }, version, agreed = [],
   if (pages?.deeper && Object.keys(pages.deeper).length > 0) styles.push('deeper.css');
   const scrollCss = pages ? (await Promise.all(styles.map(file =>
     readFile(new URL(file, import.meta.url), 'utf8')))).join('\n') : '';
+  const boardPenCss = hand && pages?.endToEnd?.board
+    ? await readFile(new URL('./board-hand.css', import.meta.url), 'utf8') + boardCardTilesCss()
+    : '';
   const boardStyles = [];
   if (pages && shapes.some(([kind]) => pages[kind])) boardStyles.push('part-board.css');
   if (pages?.backend || pages?.api || pages?.keys) boardStyles.push('lane-board.css');
@@ -228,7 +231,7 @@ export async function renderPage({ project, part, pages }, version, agreed = [],
       src: url(data:font/${hand ? 'ttf' : 'woff2'};base64,${font}) format('${hand ? 'truetype' : 'woff2'}');
       font-weight: ${hand ? '400' : '100 900'};
     }
-    ${css}${overviewCss}${scrollCss}${checkCss}${lookCss}${controlsCss}${hand ? handInkCss + handCss + handTypeCss + handRoutedCss : ''}${boardCss}
+    ${css}${overviewCss}${scrollCss}${boardPenCss}${checkCss}${lookCss}${controlsCss}${hand ? handInkCss + handCss + handTypeCss + handRoutedCss : ''}${boardCss}
   </style>
 </head>
 <body>

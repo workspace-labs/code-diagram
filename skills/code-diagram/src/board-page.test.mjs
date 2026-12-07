@@ -7,10 +7,17 @@ import { pathToFileURL } from 'node:url';
 import { chromiumPage } from './chromium-test-helper.mjs';
 import { readDiagram } from './read-diagram.mjs';
 import { renderPage } from './render-page.mjs';
+import { diagramLooks } from './look-files.mjs';
+import { inspectFrames, checkPaintClearance } from './board-pen-test-helper.mjs';
 
-async function fixture(t) {
+async function fixture(t, browserOptions) {
   const folder = await mkdtemp(path.join(tmpdir(), 'board-page-'));
-  t.after(() => rm(folder, { recursive: true, force: true }));
+  let browser;
+  t.after(async () => {
+    try { await browser?.close(); }
+    finally { await rm(folder, { recursive: true, force: true }); }
+  });
+  if (browserOptions) browser = await chromiumPage(process.env.BROWSER_BIN, path.join(folder, 'profile'), browserOptions);
   const evidence = [];
   function cite(title) {
     evidence.push('Evidence for ' + title);
@@ -39,7 +46,7 @@ async function fixture(t) {
   const links = tools.map(from => ({ from, to: 'backend.1', proof: cite(from) }));
   const stages = [{ heading: 'Choose', boxes: tools }, { heading: 'Check', boxes: ['backend.1'] },
     { heading: 'Save', boxes: ['backend.2'] }];
-  const board = { cards, people: [person], screen: { columns: [{ heading: 'Screen', items: [screen] }] },
+  const board = { cards, people: [person], screen: { caption: card('hint','Pick a colour'), columns: [{ heading: 'Screen', items: [screen] }] },
     stages, side: [service], written: [writes], data: [sheet], numbers: [capacity], saved: ['backend.2'],
     entries: [{ from: person, to: screen, proof: cite('Open the picker') }],
     starts: [{ from: screen, to: tools[0], proof: cite('Use the pencil') }],
@@ -48,7 +55,7 @@ async function fixture(t) {
     title === 'Backend' ? { title, status: 'found', description: 'Pick a shade.', ...cite('Backend') } : { title, status: 'missing' }) };
   const list = { project: 'Palette', overview, pages: { backend, endToEnd: { paths, links, board } } };
   await writeFile(path.join(folder, 'drawing.txt'), evidence.join('\n') + '\n');
-  return { folder, list, draw: async (result = []) => renderPage(await readDiagram(folder, list), undefined, result) };
+  return { folder, list, browser, draw: async (result = [], look) => renderPage(await readDiagram(folder, list), undefined, result, look) };
 }
 
 function agreements(html) {
@@ -76,6 +83,100 @@ test('board-only panels count once, borrowed boxes preserve agreements and empty
   board.membership = board.membership.filter(item => item.ref !== 'board.shelf');
   const withoutSide = await draw();
   assert.doesNotMatch(withoutSide.slice(withoutSide.indexOf('<body>')), /data-band="side"/);
+});
+
+test('End to end uses the part-board pen, with clear text, dots and tags in both colours', {
+  skip: !process.env.BROWSER_BIN && 'Set BROWSER_BIN to run the browser checks.',
+}, async t => {
+  const { folder, draw, browser } = await fixture(t, { manyFragments: true });
+  const checked = agreements(await draw()).filter((_, i) => i % 2 === 0);
+  const clean = new Map();
+  for (const look of diagramLooks('diagram.html')) {
+    const filename = path.join(folder, look.filename);
+    await writeFile(filename, await draw(checked, look));
+    for (const width of [1512, 390]) {
+      const metrics = { width, height: 982, deviceScaleFactor: 1, mobile: false };
+      await browser.send('Emulation.setDeviceMetricsOverride', metrics);
+      await browser.navigate(pathToFileURL(filename).href);
+      const where = look.filename + ' at ' + width;
+      const frames = await browser.read('(' + inspectFrames.toString() + ')()');
+      assert.deepEqual(frames.problems, [], where);
+      const view = await browser.read('(' + inspect.toString() + ')()');
+      assert.deepEqual(view.failures, [], 'panel evidence and return links in ' + where);
+      assert.deepEqual(view.collisions, [], 'wires clear boxes and labels in ' + where);
+      const key = look.colour + width;
+      const comparable = { colours: frames.colours, states: view.states };
+      if (look.style === 'clean') {
+        clean.set(key, comparable);
+      } else {
+        assert.deepEqual(comparable, clean.get(key), 'edge colours and path selection in ' + where);
+        await checkPaintClearance(browser, metrics, where);
+      }
+    }
+  }
+});
+
+test('the portable pen keeps its corners on a resized card and closes all four sides of the narrow Done bar', {
+  skip: !process.env.BROWSER_BIN && 'Set BROWSER_BIN to run the browser checks.',
+}, async t => {
+  const { folder, draw, browser } = await fixture(t, {});
+  const file = path.join(folder, 'fallback.html');
+  const html = await draw([], { colour: 'dark', style: 'by-hand' });
+  // Select the portable branch in Chromium without editing either branch.
+  await writeFile(file, html.replaceAll(/\(-webkit-mask-box-image-source:\s*none\)/gu, '(test-unsupported-property:none)'));
+  await browser.navigate(pathToFileURL(file).href);
+  await browser.read(`(() => {
+    const board = document.querySelector('.composed-board');
+    const samples = ['.board-person','.board-done'].map(s => board.querySelector(s).cloneNode(false));
+    document.body.replaceChildren(board);
+    board.replaceChildren(...samples);
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = '.composed-board{position:fixed;inset:0;display:block;background:black;--board-edge:white;--line:white}' +
+      '.composed-board > * {position:absolute !important;left:16px;top:16px;transform:none;margin:0;background:black}';
+  })()`);
+  async function sample(selector, width, height) {
+    const { source, clip } = await browser.read(`(() => {
+      const el = document.querySelector('${selector}');
+      for (const other of el.parentElement.children) other.style.display = other === el ? 'block' : 'none';
+      Object.assign(el.style, {width:'${width}px',height:'${height}px'});
+      const box = el.getBoundingClientRect();
+      const frame = getComputedStyle(el,'::before');
+      return { source:frame.webkitMaskBoxImageSource, clip:{
+        x:box.left + el.clientLeft + parseFloat(frame.left),
+        y:box.top + el.clientTop + parseFloat(frame.top),
+        width:parseFloat(frame.width), height:parseFloat(frame.height), scale:1,
+      } };
+    })()`);
+    assert.equal(source, 'none', 'native mask-box must be disabled');
+    const { data:bitmap } = await browser.send('Page.captureScreenshot', { format:'png', clip });
+    const { sides, corner } = await browser.read(`(async () => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,${bitmap}';
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width; canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image,0,0);
+      const ink = (x,y,w,h) => ctx.getImageData(x,y,w,h).data.some((v,i) => i%4 === 0 && v > 32);
+      const x = Math.floor(image.width/2), y = Math.floor(image.height/2);
+      const sides = [ink(x,0,1,8),ink(x,image.height-8,1,8),ink(0,y,8,1),ink(image.width-8,y,8,1)];
+      // Only the fixed 18px card tile belongs in the corner comparison.
+      // The adjoining straight strokes scale with the card's width and height.
+      const size = 18;
+      const tile = ctx.getImageData(0,0,size,size).data;
+      const corner = Array.from({length:size}, (_,row) =>
+        Array.from({length:size}, (_,col) => tile[4*(row*size+col)] > 32 ? '#' : '.').join(''));
+      return { sides, corner };
+    })()`);
+    assert.deepEqual(sides, [true,true,true,true], selector + ' has ink on all four sides');
+    return corner;
+  }
+  const corner = await sample('.board-person',180,80);
+  assert.ok(corner.at(-1).includes('#') && corner.some(row => row.endsWith('#')), 'corner joins both straight strokes');
+  assert.ok(corner.some((row,i) => row[i] === '#') && corner[0][0] === '.' && corner.at(-1).endsWith('.'),
+    'the ink curves through the tile');
+  assert.deepEqual(await sample('.board-person',420,260), corner, 'corner shape and size stay the same as the card grows');
+  await sample('.board-done',18,350);
 });
 
 // Runs in an offline browser. It follows each link and checks the visible source
@@ -159,13 +260,11 @@ async function inspect() {
 test('the composed board opens its proof and filters across every band on desktop and phone', {
   skip: !process.env.BROWSER_BIN && 'Set BROWSER_BIN to run the browser checks.',
 }, async t => {
-  const { folder, draw } = await fixture(t);
+  const { folder, draw, browser } = await fixture(t, {});
   const initial = await draw();
   const checked = agreements(initial).filter((_, i) => i % 2 === 0);
   const filename = path.join(folder, 'diagram.html');
   await writeFile(filename, await draw(checked));
-  const browser = await chromiumPage(process.env.BROWSER_BIN, path.join(folder, 'profile'));
-  t.after(() => browser.close());
   const optional = ['artist', 'picker', 'shelf', 'write', 'shades', 'limit'].map(id => 'board.' + id);
   for (const width of [1512, 390, 320]) {
     await browser.send('Emulation.setDeviceMetricsOverride', { width, height: 982, deviceScaleFactor: 1, mobile: false });

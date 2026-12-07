@@ -49,11 +49,11 @@ export function penPaths(path, seed, classes, transform = '') {
     `<path class="${classes} hand-pen" d="${d}" vector-effect="non-scaling-stroke"${transform}/>`).join('');
 }
 
-function mask(w, h, path, name, dashed) {
+function inkImage(w, h, path, name, dashed, x = 0, y = 0) {
   const paths = twoStrokes(path, name).map(d =>
     `<path d="${d}" vector-effect="non-scaling-stroke"/>`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><g fill="none" stroke="black" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"${dashed ? ' stroke-dasharray="5 5"' : ''}>${paths}</g></svg>`;
-  return `--pen-${name}:url("data:image/svg+xml,${encodeURIComponent(svg)}");`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}" preserveAspectRatio="none"><g fill="none" stroke="black" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"${dashed ? ' stroke-dasharray="5 5"' : ''}>${paths}</g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
 // Masks contain ink only. The stylesheet supplies each card or line's actual
@@ -68,4 +68,18 @@ const illustrations = [
   [10,10,'M9 1L2 5L9 9','left-tip'], [100,6,'M0 3L100 3','dashes',true],
   [10,10,'M1 1L8 5L1 9','tip'], [12,8,'M1 7Q6 -4 11 7','bridge'],
 ];
-export const handInkCss = '.by-hand {' + illustrations.map(args => mask(...args)).join('\n') + '}';
+export const handInkCss = '.by-hand {' + illustrations.map(([w,h,path,name,dashed]) =>
+  `--pen-${name}:${inkImage(w, h, path, name, dashed)};`).join('\n') + '}';
+
+// Plain CSS masks can assemble the same nine slices in browsers without a
+// mask-border implementation. The transparent centre needs no image.
+export function boardCardTilesCss() {
+  const tiles = [];
+  for (const [row, y, h] of [['top',0,18], ['middle',18,44], ['bottom',62,18]]) {
+    for (const [col, x, w] of [['left',0,18], ['middle',18,144], ['right',162,18]]) {
+      if (row === 'middle' && col === 'middle') continue;
+      tiles.push(`--tile-${row}-${col}:${inkImage(w, h, card, 'card', false, x, y)};`);
+    }
+  }
+  return `@supports not (-webkit-mask-box-image-source:none) { .by-hand .composed-board {${tiles.join('\n')}} }`;
+}
