@@ -1,0 +1,279 @@
+import { collectEnvironmentValues } from './environment-values.mjs';
+import { Refusal } from './refusal.mjs';
+
+const marker = '[hidden]';
+const insideTextLength = 16;
+const credentialWord = /^(?:key|apikey|secret|token|password|passphrase|passwd|passcode|pwd|credential|credentials|authorization)$/u;
+
+function isCredentialName(name) {
+  // Match pieces of code names: apiKey, API_KEY and keyboardHint have different endings.
+  const words = name.replace(/([a-z\d])([A-Z])/gu, '$1_$2')
+    .replace(/([A-Z])([A-Z][a-z])/gu, '$1_$2').toLowerCase().split(/[^a-z\d]+/u);
+  const last = words.at(-1);
+  if (credentialWord.test(last)) return true;
+  if (/^(?:count|length|size|type|name|path|file|id|hint|index|enabled|expiry|ttl)$/u.test(last)) return false;
+  return words.some(word => word !== 'key' && credentialWord.test(word)) ||
+    (words.at(-2) === 'key' && /^(?:value|[a-z]|\d+)$/u.test(last));
+}
+
+function isLong(value) {
+  return value.length >= insideTextLength && [...value].length >= insideTextLength;
+}
+
+function looksLikeEnvironmentSecret(value) {
+  return isLong(value) && !/\s/u.test(value) && /\p{L}/u.test(value) &&
+    /\p{N}/u.test(value) && Number.isNaN(Number(value));
+}
+
+const assignment = /(?<![\w$.-])([\w$.-]+)["']?(?:\s*\])?[ \t]*(?::[ \t]*(?:string|String|str)(?=[ \t]*=))?[ \t]*(?::=|=>|=(?!=|>)|:(?!=))[ \t]*/gu;
+const keyShapes = [
+  /(?:github_pat_|gh[pousr]_|glpat-|(?<![\p{L}\p{N}_])sk[-_](?:live_|test_)?|rk_(?:live|test)_|xox[baprs]-|npm_|pypi-|AIza)[A-Za-z0-9_-]{8,}/gu,
+  /(?:AKIA|ASIA)[A-Z0-9]{16}/gu,
+  /eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/gu,
+  /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{16,}/gu,
+];
+
+function quotedValue(text, start, yaml) {
+  const quote = text[start];
+  const triple = !yaml && quote !== '`' && text.startsWith(quote.repeat(3), start);
+  const delimiter = triple ? quote.repeat(3) : quote;
+  let end = start + delimiter.length;
+  while (end < text.length) {
+    if (yaml && quote === "'" && text.startsWith("''", end)) {
+      end += 2;
+      continue;
+    }
+    if (text.startsWith(delimiter, end)) break;
+    end += text[end] === '\\' ? 2 : 1;
+  }
+  return text.slice(start + delimiter.length, end);
+}
+
+// YAML literal and folded block scalars run to the next unindented property.
+function blockValue(text, keyStart, valueStart) {
+  const headerEnd = text.indexOf('\n', valueStart);
+  const header = text.slice(valueStart, headerEnd < 0 ? text.length : headerEnd);
+  if (!/^[>|][1-9+-]{0,2}[ \t]*(?:#.*)?$/u.test(header)) return;
+  if (headerEnd < 0) return [];
+  const keyLineStart = text.lastIndexOf('\n', keyStart - 1) + 1;
+  const indent = text.slice(keyLineStart, keyStart).match(/^[ \t]*/u)[0].length;
+  const lines = [];
+  let pos = headerEnd + 1;
+  while (pos < text.length) {
+    const newline = text.indexOf('\n', pos);
+    const line = text.slice(pos, newline < 0 ? text.length : newline);
+    if (line.trim() && line.length - line.trimStart().length <= indent) break;
+    lines.push(line.trimStart());
+    if (newline < 0) break;
+    pos = newline + 1;
+  }
+  return lines;
+}
+
+function plainSetting(text, keyStart, start, file) {
+  if (!/\.(?:ya?ml|ini|conf|cfg|properties)$/iu.test(file)) return;
+  const keyLineStart = text.lastIndexOf('\n', keyStart - 1) + 1;
+  const prefix = text.slice(keyLineStart, keyStart);
+  if (!/^[ \t]*(?:-[ \t]+)?["']?$/u.test(prefix)) return;
+  const key = text.slice(keyStart, start);
+  if (key.includes('\n')) return;
+  const newline = text.indexOf('\n', start);
+  const value = text.slice(start, newline < 0 ? text.length : newline);
+  const comment = /\.(?:ini|conf|cfg)$/iu.test(file) ? /\s+[;#]/u : /\s+#/u;
+  return value.split(comment, 1)[0].trimEnd();
+}
+
+function collectNamedValues(text, remember, file) {
+  const yaml = /\.ya?ml$/iu.test(file);
+  for (const match of text.matchAll(assignment)) {
+    if (!isCredentialName(match[1])) continue;
+    if (match[1] === 'key' && isTagAttribute(text, match.index)) continue;
+    let start = match.index + match[0].length;
+    while (start < text.length && /\s/u.test(text[start])) start++;
+    if (['"', "'", '`'].includes(text[start])) {
+      const literal = quotedValue(text, start, yaml);
+      const authorization = /^(?:Basic|Bearer)[ \t]+(\S+)$/iu.exec(literal);
+      remember(authorization ? authorization[1] : literal);
+      if (yaml && text[start] === "'" && literal.includes("''")) {
+        remember((authorization ? authorization[1] : literal).replaceAll("''", "'"));
+      }
+      continue;
+    }
+    if (text[start] === '|' || text[start] === '>') {
+      const lines = blockValue(text, match.index, start);
+      if (lines) {
+        remember(lines.join('\n'));
+        if (text[start] === '>') remember(lines.join(' '));
+        continue;
+      }
+    }
+    // Keep common header schemes readable and protect the credential after them.
+    const scheme = /(?:Basic|Bearer)[ \t]+/iy;
+    scheme.lastIndex = start;
+    if (scheme.test(text)) start = scheme.lastIndex;
+    const setting = plainSetting(text, match.index, start, file);
+    if (setting !== undefined) {
+      remember(setting);
+      continue;
+    }
+    const bareValue = /[^\s,\x22'\x60;{}()[\]<>&]+/uy;
+    bareValue.lastIndex = start;
+    const bare = bareValue.exec(text);
+    if (!bare) continue;
+    // An environment lookup names the secret's location. There is no value in
+    // the expression to learn or replace. The actual dotenv value is learned separately.
+    if (/^(?:(?:process|import\.meta)\.env|os\.environ|Deno\.env)(?:\.|$)/u.test(bare[0]) ||
+        /^\$[a-z_]\w*$/iu.test(bare[0]) ||
+        (bare[0] === '$' && text[bareValue.lastIndex] === '{') || text[bareValue.lastIndex] === '(') continue;
+    if (/\.(?:[cm]?[jt]sx?|py)$/iu.test(file) && /^[\w$.]+$/u.test(bare[0]) && /^[a-z_$]/iu.test(bare[0])) continue;
+    remember(bare[0]);
+    // Prose can put a full stop directly after a pasted password. Protect the
+    // word alone too, in case another card repeats it without punctuation.
+    if (!file) remember(bare[0].replace(/[.!?]+$/u, ''));
+  }
+}
+
+function isTagAttribute(text, index) {
+  // Angle brackets in a preceding prop expression belong to the prop.
+  return /<[A-Za-z][\w:.-]*\s(?:[^<>{}"'`]|"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})*$/u.test(text.slice(0, index));
+}
+
+export async function createRedactor(projectFolder, list) {
+  const literals = new Map();
+  const shapes = new Set();
+  let matchRules;
+  const observedFiles = new Set();
+  function remember(raw) {
+    matchRules = undefined;
+    // Learn both the spelling on disk and its unescaped form. Keep each line of a
+    // multiline literal so a card starting in its middle still hides that line.
+    const decoded = raw.replace(/\\(["'\\`])/gu, '$1');
+    for (const value of [raw, decoded]) {
+      if (!value) continue;
+      literals.set(value, isLong(value));
+      for (const line of value.split(/\r\n|\r|\n/u)) {
+        if (line && line !== value) literals.set(line, isLong(line));
+      }
+    }
+  }
+
+  function learnKeyShapes(text) {
+    for (const pattern of keyShapes) {
+      for (const match of text.matchAll(pattern)) {
+        shapes.add(match[0]);
+        matchRules = undefined;
+      }
+    }
+  }
+
+  function matchingValues() {
+    if (matchRules) return matchRules;
+    matchRules = new Map(literals);
+    for (const shape of shapes) {
+      // The assignment supplies the exact value. A shape matched in prose can
+      // swallow a second copy of that value or ordinary text immediately after it.
+      let knownPrefix = false;
+      for (const [value, long] of literals) {
+        if (long && shape.startsWith(value)) {
+          knownPrefix = true;
+          break;
+        }
+      }
+      if (!knownPrefix) matchRules.set(shape, isLong(shape));
+    }
+    return matchRules;
+  }
+
+  function learn(text, file) {
+    collectNamedValues(text, remember, file);
+    learnKeyShapes(text);
+    for (const match of text.matchAll(/-----BEGIN [^-]*PRIVATE KEY-----([\s\S]*?)-----END [^-]*PRIVATE KEY-----/gu)) {
+      remember(match[1]);
+    }
+  }
+
+  function observe(text, file = '') {
+    learn(text, file);
+    if (file) observedFiles.add(file);
+  }
+
+  const environments = await collectEnvironmentValues(projectFolder, (name, value) => {
+    if (isCredentialName(name)) {
+      const header = /^(?:Basic|Bearer)[ \t]+(\S+)$/iu.exec(value);
+      remember(header ? header[1] : value);
+    } else if (looksLikeEnvironmentSecret(value)) remember(value);
+  });
+  const fields = [list?.project, list?.part?.name];
+  if (Array.isArray(list?.part?.cards)) {
+    for (const card of list.part.cards) {
+      fields.push(card?.title, card?.description);
+      if (typeof card?.file === 'string') learnKeyShapes(card.file);
+    }
+  }
+  for (const field of fields) if (typeof field === 'string') learn(field, '');
+
+  function hideText(text, declarationRange) {
+    // Union the spans before replacing. A shorter value can overlap a longer
+    // one, and searching the replacement itself could expose a length or loop.
+    const spans = declarationRange ? [declarationRange] : [];
+    for (const [value, anywhere] of matchingValues()) {
+      for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) {
+        const end = at + value.length;
+        if (anywhere || isWholeValue(text, at, end)) spans.push([at, end]);
+      }
+    }
+    if (!spans.length) return text;
+    spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    let safe = '';
+    let end = 0;
+    for (const [from, to] of spans) {
+      if (from >= end) safe += text.slice(end, from) + marker;
+      end = Math.max(end, to);
+    }
+    return safe + text.slice(end);
+  }
+
+  function hide(text) {
+    return hideText(text);
+  }
+
+  function redactPart({ project, part }) {
+    // A cropped range can start in the middle of a tag or a string. Use the
+    // full-file context whenever the reader already supplied it.
+    for (const card of part.cards) {
+      if (!observedFiles.has(card.file)) learn(card.lines.join('\n'), card.file);
+    }
+    const cards = part.cards.map(card => {
+      const env = environments.get(card.file);
+      const lines = card.lines.map((line, index) => {
+        if (!env) return hide(line);
+        const row = card.startLine - 1 + index;
+        if (env.lines[row] !== line) throw new Refusal('1. An environment file changed during the drawing. Run the tool again.');
+        return hideText(line, env.valueRanges[row]);
+      });
+      return {
+        ...card, title: hide(card.title), description: hide(card.description),
+        lines, hiddenLines: lines.some((line, index) => line !== card.lines[index])
+      };
+    });
+    return { project: hide(project), part: { name: hide(part.name), cards } };
+  }
+
+  function unsafeDisplayPath(file) {
+    for (const [value, anywhere] of matchingValues()) {
+      if (anywhere && file.includes(value)) return true;
+    }
+    return keyShapes.some(shape => file.search(shape) !== -1);
+  }
+
+  return { observe, hide, unsafeDisplayPath, redactPart };
+}
+
+function isWholeValue(text, start, end) {
+  // Include a full Unicode neighbour plus a possible decimal point.
+  const before = text.slice(Math.max(0, start - 3), start);
+  const after = text.slice(end, end + 3);
+  if (/\p{Nd}\.$/u.test(before) && /^\p{Nd}/u.test(text.slice(start, start + 2))) return false;
+  if (/^\.\p{Nd}/u.test(after) && /\p{Nd}$/u.test(text.slice(Math.max(0, end - 2), end))) return false;
+  return !/[\p{L}\p{M}\p{N}\p{Pc}]$/u.test(before) && !/^[\p{L}\p{M}\p{N}\p{Pc}]/u.test(after);
+}

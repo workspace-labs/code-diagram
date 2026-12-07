@@ -10,7 +10,9 @@ From this repository, use Node.js 20 or later. Write the ordered cards in the [c
 node src/draw.mjs "/path/to/project" "/path/to/cards.json" "/path/to/diagram.html"
 ```
 
-Choose an existing output folder. The tool reads the files and writes one Dark and Clean diagram. It preserves existing files, so choose a fresh filename when redrawing. This first version copies the selected source lines verbatim. Choose excerpts that may be shared with the diagram’s readers.
+Choose an existing output folder and a fresh filename. If the list has problems, the tool numbers the reasons and leaves the output alone. A valid list produces one Dark and Clean diagram.
+
+The tool copies the selected lines with their original numbers. It replaces recognized secrets with `[hidden]` and adds a note to each panel whose source lines were masked. A secret stored only under an ordinary name with no recognizable key shape stays visible, so check the panels before sharing the diagram. This file contains lines of your code. Share it only with people who may see them.
 
 Run the tool’s tests with `node --test`. Tested on a Mac only.
 

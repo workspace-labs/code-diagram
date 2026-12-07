@@ -25,7 +25,7 @@ function panel(card, index) {
     <h2 id="name-${number}">${text(card.title)}</h2>
     <p class="file">${text(card.file)}</p>
     <section><h3>What the agent says it does</h3><p>${text(card.description)}</p></section>
-    <section><h3>The real lines</h3><p class="file">Copied from the file, lines ${card.startLine} to ${card.endLine}</p>
+    <section><h3>The real lines</h3><p class="file">Copied from the file, lines ${card.startLine} to ${card.endLine}${card.hiddenLines ? '. Secret letters were hidden in these lines.' : ''}</p>
       <pre tabindex="0" aria-label="Numbered source lines">${rows.join('\n')}</pre>
     </section>
   </aside>`;

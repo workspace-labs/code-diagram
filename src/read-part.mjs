@@ -1,76 +1,130 @@
-import { readFile, realpath, stat } from 'node:fs/promises';
-import path from 'node:path';
+import { realpath, stat } from 'node:fs/promises';
+import { readSource } from './project-source.mjs';
+import { Refusal } from './refusal.mjs';
 
-function requireFields(object, fields, label) {
-  if (object === null || typeof object !== 'object' || Array.isArray(object) ||
-      Object.keys(object).length !== fields.length ||
-      !fields.every(field => Object.hasOwn(object, field))) {
-    throw new Error(`${label} must contain exactly these fields: ${fields.join(', ')}.`);
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function hasText(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function validPath(file) {
+  return hasText(file) && !/[:\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(file) &&
+    file.split('/').every(part => part !== '' && part !== '.' && part !== '..');
+}
+
+// Omitted fields have their own reasons. Ignore unknown field names in messages:
+// a caller may have pasted a private value or a full path into a property name.
+function checkExtraFields(object, allowed, label, problems) {
+  if (Object.keys(object).some(field => !allowed.includes(field))) {
+    problems.push(`${label} only accepts these fields: ${allowed.join(', ')}.`);
   }
 }
 
-function requireText(value, label) {
-  if (typeof value !== 'string' || !value.trim()) {
-    throw new Error(`${label} must be nonempty text.`);
+function listCards(list, problems) {
+  if (!isObject(list)) {
+    problems.push('The list must contain a project name and a part.');
+    return [];
   }
-}
-
-function validateCard(card, label) {
-  requireFields(card, ['title', 'file', 'startLine', 'endLine', 'description'], label);
-  for (const field of ['title', 'file', 'description']) {
-    requireText(card[field], `${label} ${field}`);
+  checkExtraFields(list, ['project', 'part'], 'The list', problems);
+  if (!hasText(list.project)) problems.push('The project name is missing or needs text.');
+  if (!isObject(list.part)) {
+    problems.push('The list needs a part with a name and cards.');
+    return [];
   }
-  const parts = card.file.split('/');
-  if (parts.some(part => part === '' || part === '.' || part === '..') || /[:\\\0]/u.test(card.file)) {
-    throw new Error(`${label} needs a project-relative file path with forward slashes.`);
-  }
-  if (!Number.isSafeInteger(card.startLine) || !Number.isSafeInteger(card.endLine) ||
-      card.startLine < 1 || card.endLine < card.startLine) {
-    throw new Error(`${label} needs a line range starting at 1 or later and ending at or after its start.`);
-  }
-}
-
-async function readSource(root, file) {
-  const resolved = await realpath(path.join(root, file));
-  const relative = path.relative(root, resolved);
-  if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
-    throw new Error(`The file leads outside the project: ${file}`);
-  }
-  if (!(await stat(resolved)).isFile()) {
-    throw new Error(`Expected a regular file: ${file}`);
-  }
-
-  const bytes = await readFile(resolved);
-  if (bytes.includes(0)) throw new Error(`Expected a UTF-8 text file: ${file}`);
-  const source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-  const lines = source.split(/\r\n|\n|\r/u);
-  // A final line ending terminates the preceding line. An empty file has no lines.
-  if (lines.at(-1) === '') lines.pop();
-  return lines;
-}
-
-export async function readPart(projectDir, list) {
-  requireFields(list, ['project', 'part'], 'The list');
-  requireText(list.project, 'Project name');
-  requireFields(list.part, ['name', 'cards'], 'The part');
-  requireText(list.part.name, 'Part name');
+  checkExtraFields(list.part, ['name', 'cards'], 'The part', problems);
+  if (!hasText(list.part.name)) problems.push('The part name is missing or needs text.');
   if (!Array.isArray(list.part.cards) || list.part.cards.length === 0) {
-    throw new Error('The part needs at least one card.');
+    problems.push('The part needs a list with at least one card.');
+    return [];
+  }
+  return list.part.cards;
+}
+
+function cardLabel(card, number, hide) {
+  if (!hasText(card?.title)) return `Card ${number} (untitled)`;
+  let title = hide(card.title);
+  // A path can contain spaces. Keep the words before it and omit the rest.
+  const pathStart = title.search(/(?<![\p{L}\p{N}_./-])\/|[a-z]:[\\/]|\\/iu);
+  if (pathStart >= 0) title = title.slice(0, pathStart) + '[path hidden]';
+  const printable = title.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ');
+  return `Card ${number} ${JSON.stringify(printable)}`;
+}
+
+function checkCard(card, label, source, hide, problems) {
+  if (!isObject(card)) {
+    problems.push(`${label}: supply a title, file, line numbers and description.`);
+    return;
+  }
+  checkExtraFields(card, ['title', 'file', 'startLine', 'endLine', 'description'], label, problems);
+  for (const field of ['title', 'description']) {
+    if (!hasText(card[field])) problems.push(`${label}: the ${field} is missing or needs text.`);
+  }
+  if (!hasText(card.file)) {
+    problems.push(`${label}: give the name of the file in the project.`);
+  } else if (!validPath(card.file)) {
+    problems.push(`${label}: give a path inside the project using forward slashes, such as folder/file.txt.`);
+  }
+  const validStart = Number.isSafeInteger(card.startLine) && card.startLine >= 1;
+  const validEnd = Number.isSafeInteger(card.endLine) && card.endLine >= 1;
+  if (!validStart) problems.push(`${label}: the first line must be a whole number of 1 or more.`);
+  if (!validEnd) problems.push(`${label}: the last line must be a whole number of 1 or more.`);
+  if (validStart && validEnd && card.endLine < card.startLine) {
+    problems.push(`${label}: the last line comes before the first line.`);
   }
 
-  const root = await realpath(projectDir);
-  if (!(await stat(root)).isDirectory()) throw new Error('Expected a project directory.');
-  const sources = new Map();
-  const cards = [];
-  for (const [index, card] of list.part.cards.entries()) {
-    const label = `Card ${index + 1}`;
-    validateCard(card, label);
-    if (!sources.has(card.file)) sources.set(card.file, await readSource(root, card.file));
-    const source = sources.get(card.file);
-    if (card.endLine > source.length) {
-      throw new Error(`${label} requests line ${card.endLine}, but ${card.file} has ${source.length} lines.`);
-    }
-    cards.push({ ...card, lines: source.slice(card.startLine - 1, card.endLine) });
+  if (!source) return;
+  const file = hide(card.file);
+  if (source.problem) {
+    problems.push(`${label}: the file ${file} ${source.problem}`);
+    return;
   }
+  const requested = Math.max(validStart ? card.startLine : 0, validEnd ? card.endLine : 0);
+  const length = source.lines.length;
+  if (requested > length) {
+    const unit = length === 1 ? 'line' : 'lines';
+    problems.push(`${label}: the file ${file} has ${length} ${unit}, and the card asks for line ${requested}.`);
+  }
+}
+
+export async function readPart(projectDir, list, redactor) {
+  const problems = [];
+  const input = listCards(list, problems);
+  let root;
+  try {
+    const resolved = await realpath(projectDir);
+    if ((await stat(resolved)).isDirectory()) root = resolved;
+  } catch {
+    // Report the same plain reason for an absent or unreadable project folder.
+  }
+  if (!root) problems.push('The project folder does not exist or cannot be read.');
+
+  // Learn values from the whole referenced file before naming any card in a
+  // message. An early title can contain a password assigned in a later file.
+  const sources = new Map();
+  for (const card of input) {
+    if (!root || !validPath(card?.file) || sources.has(card.file)) continue;
+    const source = await readSource(root, card.file);
+    sources.set(card.file, source);
+    if (source.lines && redactor) redactor.observe(source.lines.join('\n'), card.file);
+  }
+  const hide = value => redactor ? redactor.hide(value) : value;
+  for (const [index, card] of input.entries()) {
+    const label = cardLabel(card, index + 1, hide);
+    const source = sources.get(card?.file);
+    checkCard(card, label, source, hide, problems);
+    if (source?.lines && redactor?.unsafeDisplayPath?.(card.file)) {
+      problems.push(`${label}: the file path contains a recognized secret and cannot be shown in the diagram.`);
+    }
+  }
+  if (problems.length) {
+    throw new Refusal(problems.map((reason, index) => `${index + 1}. ${reason}`).join('\n'));
+  }
+  const cards = input.map(card => ({
+    ...card,
+    lines: sources.get(card.file).lines.slice(card.startLine - 1, card.endLine),
+  }));
   return { project: list.project, part: { name: list.part.name, cards } };
 }
