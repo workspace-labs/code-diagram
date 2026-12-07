@@ -10,9 +10,14 @@ import { chromiumPage } from './chromium-test-helper.mjs';
 
 const proof = {file:'record.txt',startLine:1,endLine:1};
 const box = (title) => ({title,description:'Read the record.',proof});
-async function fixture(t) {
+async function fixture(t, withBrowser = false) {
   const root = await mkdtemp(path.join(tmpdir(),'part-lanes-'));
-  t.after(()=>rm(root,{recursive:true,force:true}));
+  let browser;
+  t.after(async () => {
+    try { await browser?.close(); }
+    finally { await rm(root, { recursive: true, force: true }); }
+  });
+  if (withBrowser) browser = await chromiumPage(process.env.BROWSER_BIN, path.join(root, 'profile'));
   await writeFile(path.join(root,proof.file),'proof of the record\n');
   const api = [
     {proof, caller:box('Reader'),door:box('GET /record'),returns:box('Record'),check:box('Allowed?'),refusal:box('Declined')},
@@ -26,7 +31,7 @@ async function fixture(t) {
   const keys = [{proof,key:box('CATALOG_NAME'),location:box('Configuration file'),uses:box('Catalog reader')}];
   const cards = ['Frontend','Backend','API','Database','Keys and secrets'].map(title=>
     ['Frontend','Database'].includes(title) ? {title,status:'missing'} : {title,status:'found',description:'Reads a record.',...proof});
-  return {root, list:{project:'Catalog',overview:{cards},pages:{backend,api,keys,boards:{
+  return {root, browser, list:{project:'Catalog',overview:{cards},pages:{backend,api,keys,boards:{
     backend:{stages:['Read','Inspect','Return'],lanes:[{row:1,name:'Records',stages:[1,2]}],side:[]},
     api:{lanes:[{row:2,name:'Help page'},{row:1,name:'Record page'}],
       side:[{row:1,extra:1}],extra:[box('Permission in the handler')],band:[2,1]},
@@ -88,12 +93,10 @@ test('invalid placement refuses with numbered instructions before drawing', asyn
 });
 
 test('lane arrows stay in their own corridors at desktop and phone widths', {skip:!process.env.BROWSER_BIN}, async t=>{
-  const {root,list} = await fixture(t);
+  const {root,list,browser} = await fixture(t, true);
   const file = path.join(root,'boards.html');
   const html = await renderPage(await readDiagram(root,list),undefined,[],{style:'by-hand'});
   await writeFile(file,html);
-  const browser = await chromiumPage(process.env.BROWSER_BIN,path.join(root,'profile'));
-  t.after(()=>browser.close());
   for(const width of [1512,390]) {
     await browser.send('Emulation.setDeviceMetricsOverride',{width,height:982,deviceScaleFactor:1,mobile:false});
     await browser.navigate(pathToFileURL(file).href);

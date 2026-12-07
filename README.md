@@ -10,7 +10,7 @@ Ask your AI agent to draw how a built project works. Open any card to read the e
 2. Find your agent’s personal skills folder in its instructions. For example, Codex uses `.codex/skills` in your home folder. Create the folder if needed.
 3. Beside this README, open `skills`. Copy the whole `code-diagram` folder into the agent’s skills folder. Open the copy and check the version in `SKILL.md` under `metadata`. This release is `0.1.0`.
 
-Tested on a Mac only.
+In an initial Windows trial, the skill drew all seven pages. A fresh reader agreed with all 80 cards, and the files opened offline in Microsoft Edge at desktop and phone widths. The trial also found problems with saved agreements, output paths, masking and the test suite. The corrected version passed the full suite on macOS in Chrome Headless Shell and Google Chrome. Its Windows rerun is pending.
 
 ## Ask for a diagram
 

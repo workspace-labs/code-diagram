@@ -99,6 +99,84 @@ test('a hash inside a bare environment value is protected even with a trailing c
   assert.equal(redactor.hide(value), '[hidden]');
 });
 
+test('empty environment settings preserve the next line and populated values still hide', async t => {
+  const root = await fixture(t);
+  const file = '.env.example';
+  const value = ['pretend', 'value'].join('-');
+  const lines = ['FIRST_PASSWORD=', 'MAIL_API_KEY=  ', 'EMPTY_SECRET=  # optional', 'LAST_TOKEN=' + value];
+  await writeFile(path.join(root, file), lines.join('\r\n'));
+  const redactor = await createRedactor(root, {});
+  redactor.observe(lines.join('\r\n'), file);
+  const proof = redactor.redactProof({ file, startLine: 1, endLine: 3, lines: lines.slice(0, 3) });
+  assert.deepEqual(proof.lines, lines.slice(0, 3));
+  assert.equal(proof.hiddenLines, false);
+  assert.equal(redactor.hide(lines[3]), 'LAST_TOKEN=[hidden]');
+  redactor.observe('const password =\n  "next-line-value";', 'settings.js');
+  assert.equal(redactor.hide('next-line-value'), '[hidden]');
+});
+
+test('Authorization schemes stay readable while literal credentials still hide everywhere', async t => {
+  const root = await fixture(t);
+  const token = ['pretend', 'credential'].join('-');
+  const keys = [{ key: { title: 'Authorization' } }];
+  for (const scheme of ['Bearer', 'Basic']) {
+    for (const list of [{}, { pages: { keys } }]) {
+      const redactor = await createRedactor(root, list);
+      const open = 'Authorization: "' + scheme + ' ';
+      redactor.observe(open + '" + token', 'header.js');
+      assert.equal(redactor.hide(open + '" + token'), open + '" + token');
+      const complete = open + token + '"';
+      redactor.observe(complete, 'header.js');
+      assert.equal(redactor.hide(complete), open + '[hidden]"');
+      assert.equal(redactor.hide(token), '[hidden]');
+      const joined = open + '" + "second-credential"';
+      redactor.observe(joined, 'header.js');
+      assert.equal(redactor.hide(joined), open + '" + "[hidden]"');
+    }
+  }
+});
+
+test('a word used as credential text stays private even when it names another scheme', async t => {
+  const root = await fixture(t);
+  const keys = [{ key: { title: 'Authorization' } }];
+  for (const fragment of ['', 'first']) {
+    const redactor = await createRedactor(root, { pages: { keys } });
+    const line = 'Authorization: "bEaReR\t' + fragment + '" + "Basic"';
+    redactor.observe(line, 'header.js');
+    const hidden = fragment ? '[hidden]' : '';
+    assert.equal(redactor.hide(line), 'Authorization: "bEaReR\t' + hidden + '" + "[hidden]"');
+    assert.equal(redactor.hide('Copied Basic.'), 'Copied [hidden].');
+  }
+});
+
+test('a long scheme and credential still hide the credential inside surrounding text', async t => {
+  const root = await fixture(t);
+  const keys = [{ key: { title: 'Authorization' } }];
+  const token = ['palette', 'code'].join('');
+  for (const expression of ['"Bearer ' + token + '"', '"Bearer " + "' + token + '"']) {
+    const redactor = await createRedactor(root, { pages: { keys } });
+    redactor.observe('Authorization: ' + expression, 'colors.js');
+    assert.equal(redactor.hide('redBearer ' + token + 'Blue'), 'redBearer [hidden]Blue');
+    assert.equal(redactor.hide(token + 'Blue'), token + 'Blue');
+    assert.equal(redactor.unsafeDisplayPath('redBearer ' + token + 'Blue.txt'), true);
+  }
+  const redactor = await createRedactor(root, {});
+  redactor.observe('Authorization: "Basic navy blue green"', 'colors.js');
+  assert.equal(redactor.hide('redBasic navy blue greenBlue'), 'redBasic [hidden]Blue');
+});
+
+test('Authorization in an environment declaration preserves the scheme and hides its credential', async t => {
+  const root = await fixture(t);
+  const file = '.env.example';
+  const lines = ['Authorization="Bearer sample-credential"', 'Authorization=Basic second-credential'];
+  await writeFile(path.join(root, file), lines.join('\r\n'));
+  const redactor = await createRedactor(root, {});
+  redactor.observe(lines.join('\n'), file);
+  const proof = redactor.redactProof({ file, startLine: 1, endLine: 2, lines });
+  assert.deepEqual(proof.lines, ['Authorization="Bearer [hidden]"', 'Authorization=Basic [hidden]']);
+  assert.equal(redactor.hide('sample-credential second-credential'), '[hidden] [hidden]');
+});
+
 test('15-character named secrets use whole values and 16-character secrets also match inside text', async t => {
   const root = await fixture(t);
   // The first character of each value is a letter outside the Basic Multilingual Plane.
@@ -218,13 +296,22 @@ test('plain settings keep spaces and punctuation inside a value and preserve the
   assert.equal(redactor.hide(reference), reference);
 });
 
-test('refuses an outside environment link or unreadable format with a path-free refusal', async t => {
+test('refuses an outside environment link with a path-free refusal', async t => {
   const root = await fixture(t);
   const other = await fixture(t);
   const target = path.join(other, 'example.env');
   await writeFile(target, 'LABEL=' + ['out', 'side'].join(''));
-  await symlink(target, path.join(root, '.env'));
+  try {
+    await symlink(target, path.join(root, '.env'), 'file');
+  } catch (error) {
+    if (!['EPERM', 'EACCES', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS'].includes(error.code)) throw error;
+    return t.skip('This system does not allow this test to create a file link.');
+  }
   await assert.rejects(createRedactor(root, {}), /^Error: 1\. The tool could not read the project’s environment files safely to hide their values\.$/u);
-  await writeFile(path.join(other, '.env'), 'LABEL="' + ['un', 'finished'].join('') + '\n');
-  await assert.rejects(createRedactor(other, {}), /1\. The tool could not read/u);
+});
+
+test('refuses an unreadable environment format', async t => {
+  const root = await fixture(t);
+  await writeFile(path.join(root, '.env'), 'LABEL="' + ['un', 'finished'].join('') + '\n');
+  await assert.rejects(createRedactor(root, {}), /1\. The tool could not read/u);
 });

@@ -94,6 +94,31 @@ test('every malformed result entry has its own numbered reason', () => {
     /^Error: 1\. Check result entry 1[^\n]+\n2\. Check result entry 2/u);
 });
 
+test('clean header and empty settings keep their agreements across copies while a masked credential stays local', async t => {
+  const proofs = [
+    { file: '.env.example', startLine: 1, endLine: 2 },
+    { file: 'headers.js', startLine: 1, endLine: 1 },
+    { file: 'headers.js', startLine: 2, endLine: 2 },
+  ];
+  const cards = proofs.map(proof => ({ ...card, ...proof }));
+  const input = { ...list, part: { ...list.part, cards } };
+  const headers = ["const header = { Authorization: 'Bearer ' + token };",
+    "const saved = { Authorization: 'Bearer pretend-pigment' };"];
+  async function fingerprints(folder) {
+    await writeFile(path.join(folder, '.env.example'), 'API_TOKEN=\r\nMAIL_API_KEY=\r\n');
+    await writeFile(path.join(folder, 'headers.js'), headers.join('\r\n'));
+    const { part } = await readDiagram(folder, input);
+    assert.deepEqual(part.cards.map(c => c.lines), [
+      ['API_TOKEN=', 'MAIL_API_KEY='], [headers[0]], [headers[1].replace('pretend-pigment', '[hidden]')],
+    ]);
+    return part.cards.map((c, i) => makeCardChecks().card(i + 1, c.title, c.description, c).fingerprint);
+  }
+  const first = await fingerprints((await fixture(t)).folder);
+  const copy = await fingerprints((await fixture(t)).folder);
+  assert.deepEqual(copy.slice(0, 2), first.slice(0, 2));
+  assert.notEqual(copy[2], first[2]);
+});
+
 test('masked card names and the screen links that use them need new agreements without expiring other screens', async t => {
   const { folder } = await fixture(t);
   await writeFile(path.join(folder, '.env'), 'A_PASSWORD=pretend-red\nB_PASSWORD=pretend-blue');

@@ -6,6 +6,12 @@ function cannotRead() {
   return new Refusal('1. The tool could not read the project’s environment files safely to hide their values.');
 }
 
+// Only a header scheme at the start of an Authorization value is public.
+export function authorizationSchemeLength(name, value) {
+  if (!/(?:^|\.)authorization$/iu.test(name)) return 0;
+  return /^(?:Basic|Bearer)[ \t]+/iu.exec(value)?.[0].length ?? 0;
+}
+
 // Keep the physical range of each declaration. A common value can be hidden
 // here without matching an unrelated use of the same word elsewhere.
 function collectAssignments(lines, remember) {
@@ -28,7 +34,8 @@ function collectAssignments(lines, remember) {
         literal = value.split(/\s+#/u, 1)[0].trimEnd();
         remember(name, literal);
       }
-      if (literal) valueRanges[i] = [start, start + literal.length];
+      const schemeLength = authorizationSchemeLength(name, literal);
+      if (literal.length > schemeLength) valueRanges[i] = [start + schemeLength, start + literal.length];
       continue;
     }
 
@@ -41,8 +48,10 @@ function collectAssignments(lines, remember) {
         end += row[end] === '\\' ? 2 : 1;
       }
       end = Math.min(end, row.length);
-      parts.push(row.slice(start, end));
-      if (end > start) valueRanges[i] = [start, end];
+      const part = row.slice(start, end);
+      const schemeLength = parts.length === 0 ? authorizationSchemeLength(name, part) : 0;
+      parts.push(part);
+      if (end > start + schemeLength) valueRanges[i] = [start + schemeLength, end];
       if (end < row.length) {
         if (!/^\s*(?:#.*)?$/u.test(row.slice(end + 1))) throw cannotRead();
         break;

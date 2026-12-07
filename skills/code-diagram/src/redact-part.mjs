@@ -1,6 +1,6 @@
 import { bindHiddenEvidence } from './card-checks.mjs';
 import { collectExpressionLiterals, collectLookupDefaults } from './declared-key-values.mjs';
-import { collectEnvironmentValues } from './environment-values.mjs';
+import { authorizationSchemeLength, collectEnvironmentValues } from './environment-values.mjs';
 import { Refusal } from './refusal.mjs';
 
 const marker = '[hidden]';
@@ -88,6 +88,7 @@ function plainSetting(text, keyStart, start, file) {
 function collectNamedValues(text, remember, file, keyNames) {
   const yaml = /\.ya?ml$/iu.test(file);
   const code = /\.(?:[cm]?[jt]sx?|py|json5?)$/iu.test(file);
+  const dotenv = /(?:^|\/)\.env(?:\.[^/]+)?$/u.test(file);
   if (code && keyNames.size) collectLookupDefaults(text, keyNames, remember);
   for (const match of text.matchAll(assignment)) {
     const name = match[1];
@@ -95,17 +96,28 @@ function collectNamedValues(text, remember, file, keyNames) {
     if (!isCredentialName(name) && !declared) continue;
     if (match[1] === 'key' && isTagAttribute(text, match.index)) continue;
     let start = match.index + match[0].length;
+    // An empty dotenv declaration ends here. Code assignments can continue on the next line.
+    if (dotenv && (text[start] === '\r' || text[start] === '\n' || text[start] === '#')) {
+      const rowStart = text.lastIndexOf('\n', match.index - 1) + 1;
+      if (/^[ \t]*(?:export[ \t]+)?[\w.-]+[ \t]*=[ \t]*$/u.test(text.slice(rowStart, start))) continue;
+    }
     while (start < text.length && /\s/u.test(text[start])) start++;
-    if (declared && code) collectExpressionLiterals(text, start, remember);
     if (['"', "'", '`'].includes(text[start])) {
       const literal = quotedValue(text, start, yaml);
+      const schemeLength = authorizationSchemeLength(name, literal);
+      if (code && (declared || schemeLength)) {
+        collectExpressionLiterals(text, start, remember, schemeLength);
+      }
       const authorization = /^(?:Basic|Bearer)[ \t]+(\S+)$/iu.exec(literal);
-      remember(authorization ? authorization[1] : literal);
+      const value = authorization ? authorization[1] : literal;
+      const prefix = authorization ? 0 : schemeLength;
+      remember(value, prefix);
       if (yaml && text[start] === "'" && literal.includes("''")) {
-        remember((authorization ? authorization[1] : literal).replaceAll("''", "'"));
+        remember(value.replaceAll("''", "'"), prefix);
       }
       continue;
     }
+    if (declared && code) collectExpressionLiterals(text, start, remember);
     if (text[start] === '|' || text[start] === '>') {
       const lines = blockValue(text, match.index, start);
       if (lines) {
@@ -158,18 +170,28 @@ export async function createRedactor(projectFolder, list) {
   const shapes = new Set();
   let matchRules;
   const observedFiles = new Set();
-  function remember(raw) {
+  function remember(raw, prefix = 0) {
+    if (raw.length <= prefix) return;
+    if (prefix) remember(raw.slice(prefix));
     matchRules = undefined;
     // Learn both the spelling on disk and its unescaped form. Keep each line of a
     // multiline literal so a card starting in its middle still hides that line.
     const decoded = raw.replace(/\\(["'\\`])/gu, '$1');
     for (const value of [raw, decoded]) {
-      if (!value) continue;
-      literals.set(value, isLong(value));
+      recordLiteral(value, prefix);
+      let linePrefix = prefix;
       for (const line of value.split(/\r\n|\r|\n/u)) {
-        if (line && line !== value) literals.set(line, isLong(line));
+        if (line !== value && line.length > linePrefix) recordLiteral(line, linePrefix);
+        linePrefix = 0;
       }
     }
+  }
+
+  function recordLiteral(value, prefix) {
+    // Match the original value at its original boundary. Reveal the scheme only
+    // when the same text was never also learned as a standalone credential.
+    const previous = literals.get(value);
+    if (!previous || prefix < previous.prefix) literals.set(value, { anywhere: isLong(value), prefix });
   }
 
   function learnKeyShapes(text) {
@@ -188,13 +210,13 @@ export async function createRedactor(projectFolder, list) {
       // The assignment supplies the exact value. A shape matched in prose can
       // swallow a second copy of that value or ordinary text immediately after it.
       let knownPrefix = false;
-      for (const [value, long] of literals) {
-        if (long && shape.startsWith(value)) {
+      for (const [value, rule] of literals) {
+        if (rule.anywhere && shape.startsWith(value)) {
           knownPrefix = true;
           break;
         }
       }
-      if (!knownPrefix) matchRules.set(shape, isLong(shape));
+      if (!knownPrefix) matchRules.set(shape, { anywhere: isLong(shape), prefix: 0 });
     }
     return matchRules;
   }
@@ -215,7 +237,8 @@ export async function createRedactor(projectFolder, list) {
   const environments = await collectEnvironmentValues(projectFolder, (name, value) => {
     if (isCredentialName(name) || keyNames.has(name)) {
       const header = /^(?:Basic|Bearer)[ \t]+(\S+)$/iu.exec(value);
-      remember(header ? header[1] : value);
+      if (header) remember(header[1]);
+      else remember(value, authorizationSchemeLength(name, value));
     } else if (looksLikeEnvironmentSecret(value)) remember(value);
   });
   const fields = [list?.project, list?.part?.name];
@@ -232,10 +255,10 @@ export async function createRedactor(projectFolder, list) {
     // Union the spans before replacing. A shorter value can overlap a longer
     // one, and searching the replacement itself could expose a length or loop.
     const spans = declarationRange ? [declarationRange] : [];
-    for (const [value, anywhere] of matchingValues()) {
+    for (const [value, { anywhere, prefix }] of matchingValues()) {
       for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) {
         const end = at + value.length;
-        if (anywhere || isWholeValue(text, at, end)) spans.push([at, end]);
+        if (anywhere || isWholeValue(text, at, end)) spans.push([at + prefix, end]);
       }
     }
     if (!spans.length) return text;
@@ -287,7 +310,7 @@ export async function createRedactor(projectFolder, list) {
   }
 
   function unsafeDisplayPath(file) {
-    for (const [value, anywhere] of matchingValues()) {
+    for (const [value, { anywhere }] of matchingValues()) {
       if (anywhere && file.includes(value)) return true;
     }
     return keyShapes.some(shape => file.search(shape) !== -1);
@@ -302,5 +325,6 @@ function isWholeValue(text, start, end) {
   const after = text.slice(end, end + 3);
   if (/\p{Nd}\.$/u.test(before) && /^\p{Nd}/u.test(text.slice(start, start + 2))) return false;
   if (/^\.\p{Nd}/u.test(after) && /\p{Nd}$/u.test(text.slice(Math.max(0, end - 2), end))) return false;
-  return !/[\p{L}\p{M}\p{N}\p{Pc}]$/u.test(before) && !/^[\p{L}\p{M}\p{N}\p{Pc}]/u.test(after);
+  const wordStart = /^[\p{L}\p{M}\p{N}\p{Pc}]/u;
+  return !wordStart.test([...before].at(-1) ?? '') && !wordStart.test(after);
 }

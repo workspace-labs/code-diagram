@@ -128,6 +128,33 @@ test('a second requested page can be added or removed without expiring the first
   await assert.rejects(draw(earlier), /agreement.*does not match/iu);
 });
 
+test('opening and closing a deeper page preserves every End to end and part board agreement', async t => {
+  const { pages, draw } = await fixture(t);
+  const boxes = ['backend.1', 'board.inspect', 'backend.2'];
+  pages.endToEnd = {
+    paths: [{ name: 'Mix colours', boxes }],
+    links: [{ from: boxes[0], to: boxes[1], proof }, { from: boxes[1], to: boxes[2], proof }],
+    board: {
+      cards: [{ id: boxes[1], title: 'Inspect the shade', proof }],
+      stages: ['Mix', 'Inspect', 'Send'].map((heading, i) => ({ heading, boxes: [boxes[i]] })),
+    },
+  };
+  pages.boards = {
+    api: { side: [{ row: 1, extra: 1 }], extra: [{ title: 'Source of the shade', description: 'Reads the shade.', proof }] },
+    keys: { side: [] },
+  };
+  const earlier = entries(await draw());
+  const earlierNumbers = new Set(earlier.map(({ card }) => card));
+  pages.deeper = { backend: groups };
+  const expanded = await draw(earlier);
+  const all = entries(expanded);
+  assert.deepEqual(all.filter(({ card }) => earlierNumbers.has(card)), earlier);
+  assert.equal(new Set(all.map(({ card }) => card)).size, earlier.length + 3);
+  assert.ok(expanded.includes(earlier.length + ' OF ' + (earlier.length + 3) + ' CHECKED'));
+  delete pages.deeper;
+  assert.deepEqual(entries(await draw(earlier)), earlier);
+});
+
 test('invalid deeper targets, proof, empty groups and oversized pages have numbered reasons', async t => {
   const { list, pages, draw } = await fixture(t);
   const single = fn => [{ file: proof.file, functions: [fn] }];

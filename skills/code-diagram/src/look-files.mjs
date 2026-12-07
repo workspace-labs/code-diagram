@@ -21,7 +21,7 @@ function switchLinks(current, looks) {
 
 export function diagramLooks(outputFile) {
   const { base, name, ext } = path.parse(outputFile);
-  if (!base || base === '.' || base === '..' || outputFile.endsWith(path.sep)) {
+  if (!base || base === '.' || base === '..' || outputFile.endsWith('/') || outputFile.endsWith('\\')) {
     throw new Refusal('Choose a filename for the Dark Clean diagram inside an existing folder.');
   }
   const extension = /^\.html?$/iu.test(ext) ? ext : '.html';

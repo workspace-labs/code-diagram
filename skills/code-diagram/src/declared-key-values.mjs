@@ -1,10 +1,11 @@
 // The agent named this setting as a key. A literal may sit after an environment
 // lookup, or several quoted pieces may supply one value. Inspect source as text
 // only. Stop at the end of the expression so neighbouring settings stay readable.
-export function collectExpressionLiterals(text, start, remember) {
+export function collectExpressionLiterals(text, start, remember, leadingSchemeLength = 0) {
   let depth = 0;
   let previousEnd = start;
   let joined = '';
+  let joinedSchemeLength = 0;
   for (let at = start; at < text.length; at++) {
     const ch = text[at];
     if (text.startsWith('/*', at)) {
@@ -35,16 +36,22 @@ export function collectExpressionLiterals(text, start, remember) {
     while (end < text.length && !text.startsWith(delimiter, end)) {
       end += text[end] === '\\' ? 2 : 1;
     }
+    // A scheme belongs only to the opening literal. Every later piece is credential text.
+    const schemeLength = at === start ? leadingSchemeLength : 0;
     const value = text.slice(contentStart, end);
     const between = text.slice(previousEnd, at)
       .replace(/\/\*[\s\S]*?\*\/|(?:\/\/|#)[^\n]*|\\\r?\n/gu, ' ');
     // The quoted name in an environment lookup identifies its location. The
     // next literal, for example a default argument, holds the private value.
     if (!/(?:\benv(?:iron)?\s*\[|\b(?:getenv|(?:env|environ)\.get)\s*\()\s*$/u.test(between)) {
-      remember(value);
-      if (/^\s*(?:\+\s*)?$/u.test(between)) joined += value;
-      else joined = value;
-      if (joined !== value) remember(joined);
+      remember(value, schemeLength);
+      if (!joined || !/^\s*(?:\+\s*)?$/u.test(between)) {
+        joined = value;
+        joinedSchemeLength = schemeLength;
+      } else {
+        joined += value;
+        remember(joined, joinedSchemeLength);
+      }
     } else joined = '';
     at = end + delimiter.length - 1;
     previousEnd = at + 1;

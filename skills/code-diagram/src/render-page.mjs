@@ -114,9 +114,14 @@ function scrollingSections(part, pages, overview, panels, checks, hand) {
   for (const [kind] of shapes) {
     if (pages[kind]) registerPart(kind, pages[kind], (item, title, words) => register(cardIndex++, item, title, words));
   }
-  // The original deeper pages interleave their numbers. Keep that numbering
-  // and the End to end cards that follow them unchanged.
-  let nextBoardIndex = cardIndex;
+  // End to end cards keep the numbers issued before any part was opened deeper.
+  for (const card of board?.cards ?? []) {
+    register(cardIndex++, card, card.title, boardDescription(card), true);
+    // End to end's optional quiet lines and tags are part of its own drawing.
+    originals.get(card).description = boardDescription(card);
+  }
+  // Each part takes every fifth number after the last ordinary card, so
+  // opening or closing one deeper page cannot shift another page's functions.
   const deeperDrawings = new Map();
   for (const [offset, [kind]] of shapes.entries()) {
     if (!pages.deeper?.[kind]) continue;
@@ -124,15 +129,9 @@ function scrollingSections(part, pages, overview, panels, checks, hand) {
     deeperDrawings.set(kind, functionGroups(pages.deeper[kind], item => {
       register(index, item, item.name, item.description);
       const { number, checked } = originals.get(item);
-      nextBoardIndex = Math.max(nextBoardIndex, index + 1);
       index += shapes.length;
       return `<a class="shape-box" id="card-${number}" href="#panel-${number}"><span class="box-title">${text(item.name)}</span><span class="box-description">${text(item.description)}</span>${checkMark(checked)}</a>`;
     }));
-  }
-  for (const card of board?.cards ?? []) {
-    register(nextBoardIndex++, card, card.title, boardDescription(card), true);
-    // End to end's optional quiet lines and tags are part of its own drawing.
-    originals.get(card).description = boardDescription(card);
   }
   for (const [offset, [kind, name, summary]] of shapes.entries()) {
     if (!pages[kind]) continue;

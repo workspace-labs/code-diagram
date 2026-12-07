@@ -80,9 +80,12 @@ test('actual painted screen wires clear words on the desktop and phone in clean 
   skip:process.env.BROWSER_BIN?false:'Set BROWSER_BIN for real browser geometry.',
 },async t=>{
   const dir=await mkdtemp(path.join(tmpdir(),'part-graphs-'));
-  t.after(()=>rm(dir,{recursive:true,force:true}));
-  const page=await chromiumPage(process.env.BROWSER_BIN,path.join(dir,'profile'));
-  t.after(()=>page.close());
+  let page;
+  t.after(async () => {
+    try { await page?.close(); }
+    finally { await rm(dir, { recursive: true, force: true }); }
+  });
+  page=await chromiumPage(process.env.BROWSER_BIN,path.join(dir,'profile'));
   const model={project:'Colours',part:{overview:true,name:'Parts',cards:[]},pages:{frontend:map,boards:{frontend:options}}};
   for(const style of ['clean','by-hand']) {
     const file=path.join(dir,style+'.html');await writeFile(file,await renderPage(model,undefined,[],{style}));

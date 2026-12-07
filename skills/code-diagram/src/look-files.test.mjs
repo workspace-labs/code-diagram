@@ -23,7 +23,11 @@ test('the supplied name still opens Dark Clean, with three names beside it', () 
   assert.deepEqual(diagramLooks('dist/map.v2.HTM').map(look => look.filename),
     ['map.v2.HTM', 'map.v2-light-clean.HTM', 'map.v2-dark-by-hand.HTM', 'map.v2-light-by-hand.HTM']);
   assert.deepEqual(diagramLooks('map').map(look => look.filename), ['map', ...names.slice(1)]);
-  for (const bad of ['', '.', '..', 'dist/']) assert.throws(() => diagramLooks(bad), /filename/u);
+  for (const bad of ['', '.', '..', 'dist/', 'dist\\']) {
+    assert.throws(() => diagramLooks(bad), {
+      message: 'Choose a filename for the Dark Clean diagram inside an existing folder.',
+    });
+  }
 });
 
 test('each switch changes one setting, resolves beside the current file and opens at the top', async t => {
