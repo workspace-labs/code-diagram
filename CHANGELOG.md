@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 — 2026-12-08
+
+- The README now says how to report a security problem privately: the **Report a vulnerability** button is switched on for the repository. The tool and its drawings are unchanged.
+
 ## 0.1.0 — 2026-12-08
 
 - Copy one skill folder to install the drawing tool, instructions, list reference and fonts. The guide explains how to install a previous version and report a problem privately.
