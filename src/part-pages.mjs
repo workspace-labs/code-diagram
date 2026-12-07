@@ -1,8 +1,10 @@
 // Turn a page list into display fields and proof references. Keep row numbers in
 // validation messages, as user-supplied names can contain private information.
 import { databaseLayoutProblem } from './sheet-layout.mjs';
+import { prepareFrontend } from './frontend.mjs';
+import { prepareBackend } from './backend.mjs';
 
-const partNames = { api: 'API', database: 'Database', keys: 'Keys and secrets' };
+const partNames = { frontend: 'Frontend', backend: 'Backend', api: 'API', database: 'Database', keys: 'Keys and secrets' };
 
 function object(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -137,14 +139,21 @@ export function preparePages(list) {
   }
 
   const input = fields(list.pages, Object.keys(partNames), 'The pages');
+  // Older scrolling lists could only describe the last three parts, even
+  // when the approved overview showed a frontend and a backend.
+  const hasNewPages = Object.hasOwn(input, 'frontend') || Object.hasOwn(input, 'backend');
+  const helpers = { fields, text, rows, proof, unique, problems };
   const overview = Array.isArray(list.overview?.cards) ? list.overview.cards : [];
   for (const [name, title] of Object.entries(partNames)) {
+    if (!hasNewPages && (name === 'frontend' || name === 'backend')) continue;
     const found = overview.some(card => card?.title === title && card.status === 'found');
     if (!Object.hasOwn(input, name)) {
       if (found) problems.push(`The first page shows ${title} as found. Supply its page.`);
       continue;
     }
     if (!found) problems.push(`Draw the ${title} page only when its first-page card is found.`);
+    if (name === 'frontend') pages.frontend = prepareFrontend(input.frontend, helpers);
+    if (name === 'backend') pages.backend = prepareBackend(input.backend, helpers);
     if (name === 'api') {
       pages.api = rows(input.api, 1, 30, 'API doors').map(door);
       unique(pages.api.map(row => row.door.title.trim().replace(/\s+/u, ' ')), 'An API door');

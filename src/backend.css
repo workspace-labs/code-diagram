@@ -1,0 +1,78 @@
+.back-container {
+  container-type: inline-size;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.back-map {
+  position: relative;
+  width: 100%;
+  max-width: var(--map-width);
+  height: var(--wide-height);
+}
+.back-wires, .back-place { position: absolute; }
+.back-wires { inset: 0; pointer-events: none; }
+.back-wires svg { display: block; overflow: visible; }
+.back-wires polyline { fill: none; stroke: currentColor; }
+.back-wires .back-tip { fill: currentColor; }
+.back-no, .back-answer.no { color: var(--color-error, #e5412d); }
+.back-on { color: var(--route); }
+.back-answer {
+  position: absolute; font-size: 11px; font-weight: 500; line-height: 1;
+  background: var(--page);
+}
+.back-answer.yes { color: var(--color-works, #55c26a); }
+.back-place {
+  left: var(--x, var(--wx)); top: var(--y, var(--wy));
+  width: var(--width, var(--ww)); height: var(--height, var(--wh));
+}
+.back-name {
+  position: absolute; bottom: calc(100% + 4px); width: 100%;
+  font-size: 11px; line-height: 16px; font-weight: 500;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--quiet);
+  overflow-wrap: anywhere;
+}
+.back-card { width: 100%; height: 100%; min-height: 0; }
+.back-card.shape-question { height: 100%; }
+.back-card.back-end { border-color: var(--quiet); }
+.back-card .box-title, .back-card .box-description, .back-name {
+  display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; overflow: hidden;
+}
+.back-card .box-title, .back-card .box-description { line-height: 15px; flex-shrink: 0; }
+.back-card.shape-refusal .box-description { -webkit-line-clamp: 1; }
+.back-phone { display: none; }
+@container (max-width: 540px) {
+  .levels-2 .back-place { --x: var(--mx); --y: var(--my); --width: var(--mw); --height: var(--mh); }
+  .levels-2 { --phone: block; --desktop: none; height: var(--phone-height); max-width: 520px; }
+}
+@container (max-width: 540px) {
+  .levels-3 .back-place { --x: var(--mx); --y: var(--my); --width: var(--mw); --height: var(--mh); }
+  .levels-3 { --phone: block; --desktop: none; height: var(--phone-height); max-width: 520px; }
+}
+@container (max-width: 620px) {
+  .levels-4 .back-place { --x: var(--mx); --y: var(--my); --width: var(--mw); --height: var(--mh); }
+  .levels-4 { --phone: block; --desktop: none; height: var(--phone-height); max-width: 520px; }
+}
+@container (max-width: 775px) {
+  .levels-5 .back-place { --x: var(--mx); --y: var(--my); --width: var(--mw); --height: var(--mh); }
+  .levels-5 { --phone: block; --desktop: none; height: var(--phone-height); max-width: 520px; }
+}
+@container (max-width: 930px) {
+  .levels-6 .back-place { --x: var(--mx); --y: var(--my); --width: var(--mw); --height: var(--mh); }
+  .levels-6 { --phone: block; --desktop: none; height: var(--phone-height); max-width: 520px; }
+}
+@container (max-width: 1085px) {
+  .levels-7 .back-place { --x: var(--mx); --y: var(--my); --width: var(--mw); --height: var(--mh); }
+  .levels-7 { --phone: block; --desktop: none; height: var(--phone-height); max-width: 520px; }
+}
+@container (max-width: 1240px) {
+  .levels-8 .back-place { --x: var(--mx); --y: var(--my); --width: var(--mw); --height: var(--mh); }
+  .levels-8 { --phone: block; --desktop: none; height: var(--phone-height); max-width: 520px; }
+}
+@container (max-width: 1395px) {
+  .levels-9 .back-place { --x: var(--mx); --y: var(--my); --width: var(--mw); --height: var(--mh); }
+  .levels-9 { --phone: block; --desktop: none; height: var(--phone-height); max-width: 520px; }
+}
+
+.back-desktop { display: var(--desktop, block); }
+.back-phone { display: var(--phone, none); }

@@ -135,3 +135,35 @@ test('declared key names also protect local defaults and joined literals in code
   assert.ok(model.pages.keys[0].proof.lines[0].includes('process.env.PAINT'));
   assert.ok(model.pages.keys[1].proof.lines[0].includes('"readable":"public text"'));
 });
+
+test('new page words and excerpts share the same secret masking as the overview and old pages', async t => {
+  const { root, list } = await setup(t);
+  const secret = ['violet', 'paint', '37', 'example'].join('-');
+  await writeFile(path.join(root, 'paint.js'), `const PAINT = "${secret}";\n`);
+  const location = { ...proof, file: 'paint.js' };
+  const screen = { title: secret, description: `Read ${secret}.`, proof: location };
+  list.pages.frontend = {
+    screens: [{ ...screen, id: 'one' }, { ...screen, id: 'two', title: 'Details' }],
+    arrows: [{ from: 'one', to: 'two', label: secret, proof: location }],
+    shared: [screen], pages: [{ ...screen, address: '/' + secret }],
+  };
+  list.pages.backend = {
+    nodes: [
+      { id: 'ask', kind: 'question', title: secret, no: screen, proof: location },
+      { id: 'end', kind: 'end', ...screen },
+    ],
+    paths: [{ name: secret, steps: ['ask'], ends: ['end'] }],
+  };
+  for (const i of [0, 1]) Object.assign(list.overview.cards[i], { status: 'found', description: 'Present.', ...proof });
+  const model = await readDiagram(root, list);
+  assert.ok(!JSON.stringify(model).includes(secret));
+  for (const page of [model.pages.frontend, model.pages.backend]) {
+    assert.ok(JSON.stringify(page).includes('[hidden]'));
+    assert.ok(JSON.stringify(page).includes('"hiddenLines":true'));
+  }
+  for (const kind of ['frontend', 'backend']) {
+    const incomplete = structuredClone(list);
+    delete incomplete.pages[kind];
+    await assert.rejects(readDiagram(root, incomplete), /1\. The first page shows .* as found\. Supply its page/);
+  }
+});

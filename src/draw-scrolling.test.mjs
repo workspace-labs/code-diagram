@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const cli = fileURLToPath(new URL('./draw.mjs', import.meta.url));
 const proof = { file: 'palette.txt', startLine: 1, endLine: 1 };
 const partNames = ['Frontend', 'Backend', 'API', 'Database', 'Keys and secrets'];
-const pageNames = { api: 'API', database: 'Database', keys: 'Keys and secrets' };
+const pageNames = { frontend: 'Frontend', backend: 'Backend', api: 'API', database: 'Database', keys: 'Keys and secrets' };
 
 async function draw(t, data, source = 'draw the palette\napply the shade\n') {
   const root = await mkdtemp(path.join(tmpdir(), 'scrolling-drawing-'));
@@ -113,5 +113,31 @@ test('both earlier list formats match the complete HTML from the approved baseli
     const html = await draw(t, { project: 'Paint', ...variant }, 'draw the palette\n');
     const hash = createHash('sha256').update(html.replaceAll('\r\n', '\n')).digest('hex');
     assert.equal(hash, expected);
+  }
+});
+
+test('the earlier scrolling format still draws the complete approved HTML', async t => {
+  const list = { project: 'Paint', overview: overview(partNames), pages: {
+    keys: [key(0)], api: [door(1)], database: { sheets: [sheet(0, 1)], links: [] },
+  } };
+  const html = await draw(t, list);
+  const hash = createHash('sha256').update(html.replaceAll('\r\n', '\n')).digest('hex');
+  assert.equal(hash, '6c393006092f9f62816eff0f7f1ffedd51df7c5448cf20b154014e9588e707df');
+});
+
+test('all five detail pages follow the overview in reading order, regardless of list order', async t => {
+  const frontend = { screens: [{ id: 'first', title: 'Colours', description: 'Choose a colour.', proof }],
+    arrows: [], shared: [], pages: [] };
+  const backend = { paths: [{ name: 'Read a colour', steps: ['read'], ends: ['reply'] }], nodes: [
+    { id: 'read', kind: 'step', title: 'Read', proof }, { id: 'reply', kind: 'end', title: 'Colour sent', proof },
+  ] };
+  const pages = { keys: [key(0)], backend, database: { sheets: [sheet(0, 1)], links: [] }, frontend, api: [door(1)] };
+  for (const included of [pages, { backend, keys: pages.keys }, { frontend }]) {
+    const html = await draw(t, scrolling(included));
+    const expected = ['What this project has', ...partNames.filter(part => Object.keys(included).some(k => pageNames[k] === part))];
+    const names = [...html.matchAll(/<h2 id="page-\d+">([^<]+)<\/h2>/gu)].map(m => m[1]);
+    assert.deepEqual(names, expected);
+    for (let n = 1; n <= names.length; n++) assert.ok(html.includes(`>${n} of ${names.length}`));
+    verifyPanelLinks(html);
   }
 });

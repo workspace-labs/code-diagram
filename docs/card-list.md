@@ -54,9 +54,52 @@ Give `part` a `name` and a nonempty `cards` array, ordered the way the reader sh
 
 ## The scrolling list
 
-Add one property to `pages` for each of the following parts marked `found` in the overview. Omit a property when its part is marked `missing`. The tool draws them in the order API, Database, Keys and secrets. An overview with no `pages` still produces the original first page.
+After approval, add one property to `pages` for each part marked `found`. Omit faded parts. The reading order is Frontend, Backend, API, Database, Keys and secrets. The numbers close up around missing parts. An overview on its own still draws the first page. Earlier scrolling lists with neither `frontend` nor `backend` keep their original pages and numbering.
 
-Every door, sheet, relationship and key needs its own `proof`. A proof contains exactly a project-relative `file`, a `startLine` and an `endLine`. Each box within a row inherits that proof unless you supply a more specific one. The filenames and numbers below illustrate the format. Substitute actual evidence when writing a list.
+Each proof contains exactly a project-relative `file`, a `startLine` and an `endLine`. Every Frontend entry and Backend box needs its own proof. On the API, Database and Keys pages, the boxes within a row or sheet can inherit its proof. The filenames and numbers below illustrate the format. Substitute actual evidence when writing a list.
+
+### Frontend
+
+Give `pages.frontend` four lists. Put the landing screen first in `screens`. Give each screen a unique text `id`, its visible `title`, a plain `description` and a `proof`. An arrow joins two screen IDs in opening order. Its optional `label` can name the action. Select the small mark on its words to see the lines that open the destination.
+
+`shared` holds the pieces used on several screens, each with a title, description and proof. In `pages`, add an `address` to those same fields and keep route declaration or menu order. An empty list is allowed for arrows, shared pieces or page addresses.
+
+```json
+{
+  "screens": [
+    { "id": "start", "title": "Colours", "description": "Browse the saved colours.", "proof": { "file": "screens.js", "startLine": 1, "endLine": 4 } },
+    { "id": "edit", "title": "Edit colour", "description": "Change the selected shade.", "proof": { "file": "screens.js", "startLine": 8, "endLine": 11 } }
+  ],
+  "arrows": [
+    { "from": "start", "to": "edit", "label": "Edit colour", "proof": { "file": "screens.js", "startLine": 3, "endLine": 4 } }
+  ],
+  "shared": [
+    { "title": "Colour menu", "description": "Both screens show the colour menu.", "proof": { "file": "screens.js", "startLine": 12, "endLine": 16 } }
+  ],
+  "pages": [
+    { "address": "/", "title": "Colours", "description": "Browse the saved colours.", "proof": { "file": "routes.js", "startLine": 1, "endLine": 1 } },
+    { "address": "/edit", "title": "Edit colour", "description": "Change the selected shade.", "proof": { "file": "routes.js", "startLine": 2, "endLine": 2 } }
+  ]
+}
+```
+
+### Backend
+
+Give `pages.backend` a list of boxes in `nodes` and a list of named `paths`. Every box takes a unique text `id`, a `kind` (step, question or end), a `title`, an optional `description` and a `proof`. Every question also needs a `no` stop with its own title and proof. Its description can explain why the request stops.
+
+For each path, name the request, list the `steps` in execution order, and list the `ends` that the successful request reaches. After a question, the next step or end is the yes branch. Multiple ends show what the same request saves or sends back. When paths meet, reuse the same box IDs from their meeting point onward.
+
+```json
+{
+  "nodes": [
+    { "id": "read", "kind": "step", "title": "Read the colour", "proof": { "file": "read.js", "startLine": 1, "endLine": 2 } },
+    { "id": "found", "kind": "question", "title": "Colour found?", "proof": { "file": "read.js", "startLine": 3, "endLine": 3 },
+      "no": { "title": "Colour missing", "description": "The request ends here.", "proof": { "file": "read.js", "startLine": 4, "endLine": 4 } } },
+    { "id": "reply", "kind": "end", "title": "Send the colour", "proof": { "file": "read.js", "startLine": 6, "endLine": 6 } }
+  ],
+  "paths": [{ "name": "Read a colour", "steps": ["read", "found"], "ends": ["reply"] }]
+}
+```
 
 ### API
 
@@ -119,7 +162,13 @@ Set `pages.keys` to a list. In each row use the key's code name, the place it li
 
 ### Readable sizes
 
-Each included page needs at least one row or sheet. The tool accepts up to 30 doors, 30 keys, 32 sheets, 25 columns per sheet and 30 relationships. It checks the link layout before drawing. A link back to the same sheet or a graph that needs more than three overlapping side lanes receives a numbered reason. When showing a smaller set, tell the owner which relationships were left out and why.
+The Frontend page can hold 1–64 screens, up to 96 arrows, 64 shared pieces and 96 page addresses. Each arrow must point to a different screen. List a given direction between two screens once.
+
+The Backend page can hold 1–12 paths and 2–144 named boxes. Each path has a distinct starting box, 1–8 steps (including questions) and 1–4 ends. Every listed box must be used. Paths that meet must continue together to the same ends. A split after a shared step or a partial overlap between sets of ends receives a numbered reason.
+
+The tool checks both layouts before drawing. If the selected layout needs more than four overlapping side lanes for screen arrows or server paths on a phone, it asks for a smaller set. Explain which connections were left out and why.
+
+The other pages accept up to 30 doors, 30 keys, 32 sheets, 25 columns per sheet and 30 relationships. A link back to the same sheet or a sheet graph that needs more than three overlapping side lanes receives a numbered reason.
 
 ## Source evidence for all formats
 

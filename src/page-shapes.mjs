@@ -1,4 +1,6 @@
 import { sheetLayouts } from './sheet-layout.mjs';
+import { renderFrontend } from './frontend.mjs';
+import { renderBackend } from './backend.mjs';
 
 function escape(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -158,6 +160,8 @@ function databaseGraph(data, box) {
 }
 
 export function renderShape(kind, data, box) {
+  if (kind === 'frontend') return renderFrontend(data, box);
+  if (kind === 'backend') return renderBackend(data, box);
   if (kind === 'api') return apiRows(data, box);
   if (kind === 'keys') return keyRows(data, box);
   return databaseGraph(data, box);

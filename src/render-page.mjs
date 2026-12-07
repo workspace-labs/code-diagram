@@ -55,6 +55,8 @@ function panel(card, index) {
 }
 
 const shapes = [
+  ['frontend', 'Frontend', 'Which screens open each other, what they share, and where to find each page.'],
+  ['backend', 'Backend', 'Follow each request to see where it stops and what gets saved or sent back.'],
   ['api', 'API', 'Who can call each door, what it checks, and what comes back.'],
   ['database', 'Database', 'The sheets, what each one holds, and how they link together.'],
   ['keys', 'Keys and secrets', 'The names of the keys, where they live, and what uses them.'],
@@ -110,7 +112,10 @@ export async function renderPage({ project, part, pages }) {
   const content = pages ? scrollingSections(part, pages, cards, panels) : `<h2>${text(part.name)}</h2>
     ${hint ? `<p class="hint">${hint}</p>` : ''}
     ${cards}`;
-  const scrollCss = pages ? (await Promise.all(['scrolling.css', 'page-shapes.css'].map(file =>
+  const styles = ['scrolling.css', 'page-shapes.css'];
+  if (pages?.frontend) styles.push('frontend.css');
+  if (pages?.backend) styles.push('backend.css');
+  const scrollCss = pages ? (await Promise.all(styles.map(file =>
     readFile(new URL(file, import.meta.url), 'utf8')))).join('\n') : '';
   return `<!doctype html>
 <html lang="en">

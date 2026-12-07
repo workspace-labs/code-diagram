@@ -1,0 +1,67 @@
+.fe-bands { display: grid; gap: 24px; }
+.fe-band { min-width: 0; border-top: 1px solid var(--line); padding-top: 16px; }
+.fe-band h3 { color: var(--quiet); font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 16px; }
+.fe-empty { color: var(--quiet); font-size: 12.5px; }
+.fe-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,224px),1fr)); gap: 8px; }
+.fe-band > .fe-cards + .fe-map, .fe-band > .fe-map + .fe-map { margin-top: 16px; }
+.fe-screen, .fe-shared { min-width: 0; }
+.fe-map { display: grid; grid-template-columns: var(--wide-cols); grid-template-rows: var(--wide-rows); }
+.fe-slot, .fe-mark { grid-row: var(--wide-row); grid-column: var(--wide-column); min-width: 0; }
+.fe-slot { display: grid; }
+.fe-mark { display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; align-items: end; padding: 0 8px 4px; }
+.fe-wire { position: relative; pointer-events: none; color: var(--route); }
+.fe-horizontal { align-self: end; border-bottom: 1px solid; }
+.fe-vertical { justify-self: start; border-left: 1px solid; }
+.fe-tip-left::after, .fe-tip-right::after {
+  content: ''; position: absolute; top: -3px;
+  border-block: 3.5px solid transparent;
+}
+.fe-tip-left::after { left: 0; border-right: 7px solid currentColor; }
+.fe-tip-right::after { right: 0; border-left: 7px solid currentColor; }
+.fe-start-left::before, .fe-start-right::before {
+  content: ''; position: absolute; bottom: -3px; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--route);
+}
+.fe-start-left::before { left: 0; }
+.fe-start-right::before { right: 0; }
+/* A horizontal route arches over a different source's vertical route.
+   Branches of the same source remain solid junctions. */
+.fe-crossing {
+  position: relative; align-self: end; justify-self: start;
+  width: 10px; height: 5px; margin-left: -5px; pointer-events: none;
+}
+.fe-crossing::before, .fe-crossing::after { content: ''; position: absolute; background: var(--page); }
+.fe-crossing::before { inset: -3px 1px -2px; }
+.fe-crossing::after {
+  inset: 0; border: 1px solid var(--route); border-bottom: 0; border-radius: 5px 5px 0 0;
+}
+.fe-narrow { display: none; }
+.fe-arrow-proof {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; max-width: 100%;
+  padding: 4px; color: var(--quiet); background: var(--page); text-decoration: none; font-size: 12px; line-height: 1.4;
+}
+.fe-arrow-proof:hover, .fe-page:hover { color: var(--text); text-decoration: underline; }
+.fe-arrow-words { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fe-info {
+  display: grid; place-items: center; flex: 0 0 16px; height: 16px; border-radius: 50%;
+  border: 1px solid var(--quiet); font-size: 11px;
+}
+.fe-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fe-page {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);
+  align-items: baseline; column-gap: 16px; padding: 8px;
+  border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none;
+  overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.4;
+}
+.fe-page span:first-child, .fe-page span:last-child { color: var(--quiet); }
+@media (max-width: 720px) {
+  .fe-map { grid-template-columns: var(--narrow-cols); grid-template-rows: var(--narrow-rows); }
+  .fe-slot, .fe-mark { grid-row: var(--narrow-row); grid-column: var(--narrow-column); }
+  .fe-wide { display: none; }
+  .fe-narrow { display: block; }
+  .fe-mark { padding-inline: 4px; }
+  .fe-arrow-words {
+    white-space: normal; overflow-wrap: anywhere; overflow: visible;
+  }
+  .fe-page { grid-template-columns: minmax(0,1fr); gap: 4px; padding: 8px 0; }
+}

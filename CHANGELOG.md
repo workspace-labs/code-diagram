@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Frontend and Backend to the scrolling diagram. Screen links, shared pieces, page addresses, server decisions, stops and outcomes each open their own source lines. A list written before these pages were added still draws the same HTML.
+
 - After first-page approval, a list can draw API doors, database sheets and links, and key names and uses in one scrolling offline file. Each fact opens its source lines. The layout adapts to phone width and the tool gives numbered reasons for unsupported lists. Earlier lists keep their original output.
 
 - Added “What this project has”. Each of five parts has a card with source evidence or a faded line explaining its absence. Added instructions for asking where to save, showing the first page and waiting for the owner's approval. Existing single-part lists still draw their original page.
