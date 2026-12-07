@@ -21,7 +21,8 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 - **Covers:** M2, M4, TRD: Brain, TRD: Screen
 - **How we know it works:** The agent reads the SmartRoute copy and writes the plain list for one part; the drawing tool draws one HTML page from it, in Dark and Clean. Open the file on an iPhone and on a computer: tap any card, its panel opens under the title bar and shows the file name and the real lines from that file with their line numbers. Pick any three cards and open the files they name: each file exists and the lines match. The tool has its own small tests, and they pass.
   - Changed 2026-12-07: reads the clinic and draws its Backend → reads the SmartRoute copy and draws one of its parts, because the clinic is removed. The tool's own tests are named here, his yes of the same day.
-- **Status:** not started
+- **Built:** The tool draws one offline page from a card list. Each card opens an explanation and numbered lines copied from its source file. Seven cards from seven files show how the Frontend connects its screens, from the shared page layout and menu to the document reader.
+- **Status:** ✅ checked 2026-12-07
 
 ### Step 3: The tool says no
 - **Covers:** M2, TRD: AI part (Decides alone), Security: How it's protected, Security: Secrets

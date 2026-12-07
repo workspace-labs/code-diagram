@@ -1,0 +1,181 @@
+:root {
+  color-scheme: dark;
+  --page: #0e1011;
+  --surface: #141618;
+  --text: #f1f2f2;
+  --quiet: #9a9ea2;
+  --line: #2b2e31;
+  --route: #ffffff;
+  --gap: 32px;
+  font-family: Outfit, sans-serif;
+  color: var(--text);
+  background: var(--page);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template: "bar" auto "content" minmax(0, 1fr) / minmax(0, 1fr);
+}
+h1, h2, h3, p, pre { margin: 0; }
+header {
+  grid-area: bar;
+  padding: 16px 32px;
+  max-height: 40vh;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+}
+h1, .panel h2 { font-size: 30px; line-height: 1.2; font-weight: 300; }
+h1 span { color: var(--quiet); }
+h1, h2, .card-title, .file, .panel p { overflow-wrap: anywhere; }
+main {
+  grid-area: content;
+  overflow: auto;
+  padding: 32px;
+}
+main h2 { font-size: 21px; font-weight: 400; }
+.hint, .file { color: var(--quiet); font-size: 12.5px; line-height: 1.4; }
+.hint { margin-top: 4px; }
+.flow {
+  display: grid;
+  gap: var(--gap);
+  max-width: 1200px;
+  margin-top: 32px;
+}
+.card-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+/* Consecutive rows meet at the same edge, so the path stays continuous. */
+.card-row:nth-child(even) { direction: rtl; }
+.card {
+  position: relative;
+  display: flex;
+  direction: ltr;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--surface);
+  text-decoration: none;
+}
+.card-title { font-size: 12.5px; font-weight: 500; }
+.card .file { font-size: 12px; }
+.card:not(.last-card)::after {
+  content: "";
+  position: absolute;
+  left: calc(100% + 1px);
+  top: calc(50% - 4px);
+  width: var(--gap);
+  height: 8px;
+  background: var(--route);
+  pointer-events: none;
+  clip-path: polygon(0 40%, calc(100% - 8px) 40%, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, calc(100% - 8px) 60%, 0 60%);
+}
+.card-row:nth-child(even) .card::after {
+  left: auto;
+  right: calc(100% + 1px);
+  transform: scaleX(-1);
+}
+.card-row .card:nth-child(3)::after {
+  top: calc(100% + 1px);
+  right: auto;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: var(--gap);
+  transform: none;
+  clip-path: var(--down-arrow);
+}
+.flow {
+  --down-arrow: polygon(40% 0, 60% 0, 60% calc(100% - 8px), 100% calc(100% - 8px), 50% 100%, 0 calc(100% - 8px), 40% calc(100% - 8px));
+}
+.card:hover, .close:hover { border-color: var(--quiet); }
+:focus-visible { outline: 2px solid var(--route); outline-offset: 2px; }
+.panel {
+  display: none;
+  grid-area: content;
+  place-self: start end;
+  position: relative;
+  margin: 16px;
+  width: min(470px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: -16px 16px 32px #0008;
+}
+.panel:target { display: block; }
+.close {
+  float: right;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: 8px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 24px;
+}
+.panel > .file { margin-top: 4px; }
+.panel section {
+  clear: both;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.panel h3 { font-weight: 500; font-size: 14.5px; }
+.panel section p { margin-top: 8px; font-size: 14.5px; line-height: 1.55; }
+.panel section .file { font-size: 12.5px; }
+pre {
+  overflow-x: auto;
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+  font: 12px/1.7 ui-monospace, Menlo, Consolas, monospace;
+  tab-size: 4;
+}
+code { font: inherit; }
+.line-number {
+  display: inline-block;
+  min-width: 3ch;
+  margin-right: 16px;
+  text-align: right;
+  color: var(--quiet);
+  user-select: none;
+}
+
+@media (max-width: 720px) {
+  header { padding: 16px; }
+  main { padding: 24px 16px; }
+  .flow { --gap: 24px; margin-top: 24px; }
+  .card-row { grid-template-columns: minmax(0, 1fr); }
+  .card-row:nth-child(n) .card::after {
+    top: calc(100% + 1px);
+    right: auto;
+    left: calc(50% - 4px);
+    width: 8px;
+    height: var(--gap);
+    transform: none;
+    clip-path: var(--down-arrow);
+  }
+  .panel {
+    width: calc(100% - 16px);
+    max-height: calc(100% - 16px);
+    margin: 8px;
+    padding: 16px;
+  }
+}
