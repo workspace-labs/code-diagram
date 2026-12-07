@@ -161,7 +161,7 @@ function route(edge, plan, board, phone) {
   const outside = frame && [a,b].every(rect => rect.y < frame.y || rect.y > frame.y + frame.h);
   const search = frame && (outside || frame.x) ? serverObstacles(board,frame,outside) : board;
   const direct = sideBySide && straightAcross(a,b,search);
-  const points = direct || findRoute(ports(a,forward,edge.kind !== 'go'),
+  const points = direct || findRoute(edge.entryPort ? [edge.entryPort] : ports(a,forward,edge.kind !== 'go'),
     ports(b,back,edge.kind === 'no' || board.checks.has(edge.to)),search);
   if (!points) return;
   const crossings = remember(points,board);

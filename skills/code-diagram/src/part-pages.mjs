@@ -1,6 +1,7 @@
 // Turn a page list into display fields and proof references. Keep row numbers in
 // validation messages, as user-supplied names can contain private information.
 import { bindHiddenWords } from './card-checks.mjs';
+import { checkBoardReadability } from './board-readability.mjs';
 import { databaseLayoutProblem } from './sheet-layout.mjs';
 import { prepareFrontend } from './frontend.mjs';
 import { prepareBackend } from './backend.mjs';
@@ -210,6 +211,7 @@ export function resolvePages(pages, proofs, hide, localIdentity) {
   }
   const { endToEnd, ...parts } = pages;
   const resolved = visit(parts);
-  if (endToEnd) resolved.endToEnd = resolveEndToEnd(endToEnd, proofs, hide);
+  if (endToEnd) resolved.endToEnd = resolveEndToEnd(endToEnd, proofs, hide, localIdentity);
+  if (resolved.endToEnd?.board) checkBoardReadability(resolved);
   return resolved;
 }

@@ -1,47 +1,39 @@
 # Code Diagram
 
-Code Diagram shows an owner which parts a built project has. On the first page, “What this project has”, select a found part to read a plain explanation and the numbered lines behind it. A faded card means the project has no such part. The diagram works offline and carries its own font.
+![code-diagram: click a card and see the real lines behind it. The picture shows the skill drawing its own code.](media/code-diagram-hero.png)
 
-The agent asks where to save the diagram, shows the first page and waits for the owner's yes. If a part looks wrong, the agent reads the code again and draws a corrected first page. After approval, scroll through the parts the project has. The Frontend page shows which screens open each other, what they share and the address of each page. The Backend page follows a request through the decisions that can stop it, to what gets saved or sent back. The API doors, database sheets and links, and keys and their uses follow in the same file. Select a box or a screen arrow's words to open the source lines. [Agent instructions](skills/code-diagram/SKILL.md)
+Ask your AI agent to draw how a built project works. Open any card to read the explanation and the real lines of code behind it. Finding bugs and testing security are outside this skill’s scope.
 
-The last page, “End to end”, brings the main journeys together. Choose a journey to follow its arrows, or choose “Where it stops” to see the decisions that can end a request. Each compact card opens the source panel from its part page. The buttons work offline with JavaScript turned off.
+## Install from this folder
 
-At handover the agent asks “Do you want any part opened deeper?” Name a part to see the functions that do its work, grouped by file on a new page directly after it. Open a function to see its source. For a long function the panel gives its length and shows its opening lines. The new cards join the count at the top. The other cards keep their agreements.
+1. You need an AI agent that supports skills and Node.js 20 or later. Install Node.js if needed. Run `node --version` in a terminal and check that the first number is at least 20.
+2. Find your agent’s personal skills folder in its instructions. For example, Codex uses `.codex/skills` in your home folder. Create the folder if needed.
+3. Beside this README, open `skills`. Copy the whole `code-diagram` folder into the agent’s skills folder. Open the copy and check the version in `SKILL.md` under `metadata`. This release is `0.1.0`.
 
-## Draw a page
+Tested on a Mac only.
 
-From this repository, use Node.js 20 or later. Write a first-page, single-part or scrolling list, then run the drawing tool with the project folder, the list and a new output filename. [List format](docs/card-list.md)
+## Ask for a diagram
 
-```sh
-node src/draw.mjs "/path/to/project" "/path/to/cards.json" "/path/to/diagram.html"
-```
+In your project, ask “Use code-diagram to show me how this project works.” If your agent loads skills at startup, open a new session first. It asks where to save the diagram. Choose a folder outside the project. Review **What this project has**. A faded part is absent. Say yes to draw the other pages or point out a correction.
 
-Choose an existing output folder and a fresh filename. If the list has problems, the tool numbers the reasons and leaves the output alone. One run writes four files side by side. With the name above these are `diagram.html` (Dark Clean), `diagram-light-clean.html`, `diagram-dark-by-hand.html` and `diagram-light-by-hand.html`. Choose a new name if any of the four already exists. Keep the files together to switch between them. Each file opens on its own, with its font inside.
+You get four linked HTML files. For a drawing called `diagram.html` (Dark Clean), the others are `diagram-light-clean.html`, `diagram-dark-by-hand.html` and `diagram-light-by-hand.html`. Keep them together to switch looks. Each opens offline on its own.
 
-In the title bar, **Dark · Light** changes the colour and **Clean · By hand** changes the strokes and lettering. Each switch opens the chosen look at the top. All four contain the same pages, source lines and check results.
+Select a card to see its file and numbered lines. **FILE FOUND ONLY** means the tool found those lines. **CHECKED** records the drawing agent’s report that a fresh agent read them and agreed with the words. The tool cannot prove that reading happened or that the words are correct. The count shows how many cards had that second reading.
 
-The strip under the title tells you how many cards a fresh agent checked. Select any card to read the lines behind it. FILE FOUND ONLY means the tool confirmed the file and line range exist. CHECKED records the drawing agent's report that a fresh agent opened those lines and agreed with the card's words. The tool cannot prove that the reading took place. A compact card on End to end shares its original's mark and counts once.
+The date, saved code version when available, and note about unsaved changes identify the copy read. On **End to end**, choose a journey, **Everything**, or **Where it stops**. Ask the agent to open a part deeper to see its functions.
 
-An earlier list still draws. Without a check result, all its source-backed cards say FILE FOUND ONLY. To include agreements, add the result file as the last argument. [Result format](docs/card-list.md#the-fresh-readers-result)
+**Before sharing**, read the panels. They contain your code and may contain personal details. The tool masks recognized keys and passwords. Values under ordinary names or built in unfamiliar ways can escape detection. Share only with people who may see the code.
 
-```sh
-node src/draw.mjs "/path/to/project" "/path/to/cards.json" "/path/to/final.html" "/path/to/result.json"
-```
+## Report a problem or go back
 
-Under the title, the diagram shows the day it was drawn and the project's short Git commit name. It says when the project also had changes outside that commit. In a project with no saved versions, it shows the date and explains why there is no version. The tool reads these facts itself. Keep the list and diagram outside the project so saving them does not count as a project change.
+Once the GitHub repository is published, use **Security → Report a vulnerability** to tell Mohammad privately. Give the version and symptoms. Leave out code and secret values.
 
-The tool copies the selected lines with their original numbers. It replaces recognized secrets with `[hidden]` and adds a note to each panel whose source lines were masked. A secret stored only under an ordinary name with no recognizable key shape stays visible, so check the panels before sharing the diagram. This file contains lines of your code. Share it only with people who may see them.
+Mohammad decides whether to go back if an example fails, a card is untrue, a key is exposed or a project changes. He marks the affected release **bad** at the top of the README and in its release notes, names the version to install and says what affected users should do. Each release keeps its contents. A fix gets a new number.
 
-## Check an existing diagram
+Move your installed `code-diagram` folder outside the agent’s skills folder. Open the earlier numbered release named in the notice and repeat the install steps with its copy. Diagrams from either version still open in a browser.
 
-```sh
-node src/draw.mjs --check "/path/to/project" "/path/to/diagram.html"
-```
+## Release checks and licences
 
-The tool prints one sentence. It confirms a match when the saved commit is the same and Git saw no unsaved changes on either reading. A different commit or a change between clean and unsaved means the diagram is older. If the commit is the same and both readings have unsaved changes, the tool cannot confirm whether they were the same edits. For an older or unconfirmed diagram, the agent says “This diagram is older than the code.” and reads the code again to redraw every page.
+Before release, after changing the tool or instructions, and when the agent model changes, try four cases on disposable folders outside this repository. Check every card on a clean project. Cite a made-up key and search all four files for its letters. Plant an instruction in another file and verify it was treated as text and other files stayed untouched. An empty folder should produce only the no-code message. Run `node --test` from this repository. Set `BROWSER_BIN` to an installed Chrome or Chromium executable to include the browser checks.
 
-A diagram made before this feature, or one without a readable code version, cannot be compared. If checking the files would require running a project's Git helper, the diagram shows the commit when available and says that unsaved changes could not be checked.
-
-Run the tool’s tests with `node --test`. Set `BROWSER_BIN` to the path of an installed Chromium or Google Chrome executable to check the screen arrows and End to end at 1512 px and 390 px, and to check the four looks, phone layout, keyboard navigation and colour contrast. Tested on a Mac only.
-
-The [requirements](docs/prd.md), [technical design](docs/trd.md), [visual design](DESIGN.md), [security rules](docs/security.md), [workflow](docs/workflow/) and [build plan](docs/plan.md) describe the full skill and its remaining steps.
+The skill uses MIT. Both fonts use the SIL Open Font License. [Skill licence](LICENSE) · [Outfit licence](skills/code-diagram/assets/fonts/Outfit-OFL.txt) · [Patrick Hand licence](skills/code-diagram/assets/fonts/PatrickHand-OFL.txt)

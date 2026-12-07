@@ -56,6 +56,7 @@ export function endCatalog(pages) {
   }
   for (const link of pages.database?.links ?? []) arrow(sheets.get(link.from), sheets.get(link.to), link.proof);
   for (const [i, row] of (pages.keys ?? []).entries()) box('keys.' + (i + 1), row.key, 'server');
+  for (const card of pages.endToEnd?.board?.cards ?? []) box(card.id, card, 'server');
   return { boxes, arrows, stops };
 }
 

@@ -4,6 +4,8 @@ import { checkMark, checkStrip, checkNote } from './check-drawing.mjs';
 import { handInkCss } from './hand-ink.mjs';
 import { renderShape } from './page-shapes.mjs';
 import { endCatalog } from './end-model.mjs';
+import { renderBoard } from './board-drawing.mjs';
+import { boardDescription } from './board-model.mjs';
 import { renderEnd } from './end-drawing.mjs';
 import { renderDiagramStamp } from './diagram-stamp.mjs';
 
@@ -44,7 +46,7 @@ function partFlow(cards) {
   return `<div class="flow">${rows.join('\n')}</div>`;
 }
 
-function panel(card, index, hasEndCopy = false) {
+function panel(card, index, hasEndCopy = false, boardOnly = false) {
   const number = index + 1;
   const rows = card.lines.map((line, offset) =>
     `<span class="source-line"><span class="line-number">${card.startLine + offset}</span><code>${text(line)}</code></span>`
@@ -55,7 +57,7 @@ function panel(card, index, hasEndCopy = false) {
     ? `<a class="close end-close" id="end-panel-${number}" href="#end-card-${number}" aria-label="Close panel and return to End to end">×</a>`
     : '';
   return `<aside class="panel" id="panel-${number}" tabindex="-1" aria-labelledby="name-${number}" data-fingerprint="${card.check.fingerprint}">
-    <a class="close" href="#card-${number}" aria-label="Close panel and return to card">×</a>${endClose}
+    <a class="close" href="#${boardOnly ? 'end-' : ''}card-${number}" aria-label="Close panel and return to card">×</a>${endClose}
     ${checkMark(card.check.checked)}<h2 id="name-${number}">${text(card.title)}</h2>
     <p class="file">${text(card.file)}</p>
     <section><h3>What the agent says it does</h3><p>${text(card.description)}</p></section>
@@ -85,8 +87,14 @@ function scrollingSections(part, pages, overview, panels, checks, hand) {
   // Identity distinguishes two boxes even when their titles and evidence match.
   const originals = new Map();
   const catalog = pages.endToEnd ? endCatalog(pages).boxes : new Map();
-  const compactItems = new Set(pages.endToEnd?.nodes.map(node => catalog.get(node.id).item));
+  const graph = pages.endToEnd;
+  const board = graph?.board;
+  const boardRefs = board ? [...board.people, board.screen.caption, ...board.screen.columns.flatMap(c => c.items),
+    board.brainCaption, ...board.side, ...board.data, board.dataCaption, ...board.written, ...board.numbers].filter(Boolean) : [];
+  const compactItems = new Set([...boardRefs, ...(graph?.nodes.map(n => n.id) ?? [])].map(ref => catalog.get(ref).item));
+  let nextBoardIndex = cardIndex;
   function boxAt(index, title, description, proof, cssClass, innerHtml, item) {
+    nextBoardIndex = Math.max(nextBoardIndex,index + 1);
     const check = checks.card(index + 1, title, description || title, proof);
     const hasEndCopy = compactItems.has(item);
     if (hasEndCopy) {
@@ -123,7 +131,15 @@ function scrollingSections(part, pages, overview, panels, checks, hand) {
     }
   }
   if (pages.endToEnd) {
-    const drawing = renderEnd(pages.endToEnd, id => originals.get(catalog.get(id).item), hand);
+    for (const card of board?.cards ?? []) {
+      const index = nextBoardIndex++;
+      const description = boardDescription(card);
+      const check = checks.card(index+1,card.title,description,card.proof);
+      originals.set(card,{...card,description,checked:check.checked,panelId:'panel-'+(index+1)});
+      panels.push(panel({...card.proof,check,title:card.title,description},index,true,true));
+    }
+    const original = id => originals.get(catalog.get(id).item);
+    const drawing = board ? renderBoard(graph,original,hand) : renderEnd(graph,original,hand);
     sections.push(['End to end', 'Follow a request from the person who starts it to its result.', drawing, ' end-page']);
   }
   return sections.map(([name, summary, content, extraClass = ''], index) => {
@@ -150,8 +166,8 @@ export async function renderPage({ project, part, pages }, version, agreed = [],
   });
   const [css, font, license, overviewCss, checkCss, lookCss, controlsCss, handCss, handTypeCss, handRoutedCss] = await Promise.all([
     readFile(new URL('./diagram.css', import.meta.url), 'utf8'),
-    readFile(new URL(hand ? '../docs/fonts/PatrickHand.ttf' : '../docs/fonts/Outfit.woff2', import.meta.url), 'base64'),
-    readFile(new URL(hand ? '../docs/fonts/PatrickHand-OFL.txt' : '../docs/fonts/Outfit-OFL.txt', import.meta.url), 'utf8'),
+    readFile(new URL(hand ? '../assets/fonts/PatrickHand.ttf' : '../assets/fonts/Outfit.woff2', import.meta.url), 'base64'),
+    readFile(new URL(hand ? '../assets/fonts/PatrickHand-OFL.txt' : '../assets/fonts/Outfit-OFL.txt', import.meta.url), 'utf8'),
     part.overview ? readFile(new URL('./overview.css', import.meta.url), 'utf8') : '',
     readFile(new URL('./card-checks.css', import.meta.url), 'utf8'),
     readFile(new URL('./looks.css', import.meta.url), 'utf8'),
@@ -176,6 +192,7 @@ export async function renderPage({ project, part, pages }, version, agreed = [],
   if (pages?.frontend) styles.push('frontend.css');
   if (pages?.backend) styles.push('backend.css');
   if (pages?.endToEnd) styles.push('end.css');
+  if (pages?.endToEnd?.board) styles.push('board.css');
   if (pages?.deeper && Object.keys(pages.deeper).length > 0) styles.push('deeper.css');
   const scrollCss = pages ? (await Promise.all(styles.map(file =>
     readFile(new URL(file, import.meta.url), 'utf8')))).join('\n') : '';

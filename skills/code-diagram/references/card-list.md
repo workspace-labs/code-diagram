@@ -162,14 +162,61 @@ Set `pages.keys` to a list. In each row use the key's code name, the place it li
 
 ### End to end
 
-Add `pages.endToEnd` after choosing the main journeys. Each path has a button `name` and a list of `boxes` in request order. Two to four journeys are usually enough. The last page draws a shared box or connection once, even when several paths use it.
+For a composed board, add `board` inside `pages.endToEnd`, beside `paths` and `links`. Name the boxes and their stages. The tool places the boxes and routes the arrows. It leaves out empty bands. Try one to four representative journeys. Use the same reference where paths meet.
 
-Name a box by its position in the **input list**, counting from 1. For example, `frontend.2` means the second entry in `pages.frontend.screens`. If you reorder the part list, recheck your references.
+A board card has a unique `id` beginning with `board.` followed by 1–64 lowercase letters, digits or dashes (start with a letter or digit). Give it a `title`, an optional list of up to four short `lines`, an optional `tag` and one `proof` covering all its words. A proof always contains `file`, `startLine` and `endLine`. Use a new card only when the part-page box does not already say what you need. A copied box keeps its original proof panel and agreement.
+
+Name a borrowed part-page box by its position in the **input list**, counting from 1. For example, `frontend.2` means the second entry in `pages.frontend.screens`. If you reorder the part list, recheck your references.
 
 - `api.1.caller` or `api.1.door` uses the caller or door in the first API row.
 - `frontend.1` uses the first screen.
 - `backend.1` uses the first node in the Backend list. For a question, `backend.1.no` uses its stop.
 - `database.1` uses the first sheet. `keys.1` uses the key in the first Keys row.
+
+The following `endToEnd` example borrows three consecutive Backend boxes. It adds a number from another file. Replace the example references and numbers with evidence from the project you are drawing.
+
+```json
+{
+  "paths": [{ "name": "Mix a shade", "boxes": ["backend.1", "backend.2", "backend.3"] }],
+  "board": {
+    "cards": [{
+      "id": "board.limit", "title": "Up to 12 shades",
+      "proof": { "file": "palette.js", "startLine": 9, "endLine": 10 }
+    }],
+    "stages": [
+      { "heading": "Choose", "boxes": ["backend.1"] },
+      { "heading": "Check", "boxes": ["backend.2"] },
+      { "heading": "Store", "boxes": ["backend.3"] }
+    ],
+    "saved": ["backend.3"],
+    "numbers": ["board.limit"],
+    "membership": [{ "ref": "board.limit", "paths": [1] }]
+  }
+}
+```
+
+Use these fields inside `board`. Lists contain references to part-page boxes or to entries in `cards`. Keep headings short. Headings name groups; put facts about the project in proof-bearing cards.
+
+| Field | What to supply |
+|---|---|
+| `people`, `entries` | Up to six people, each with a name and one quiet line. For each person above a Screen band, give one entry such as `{"from":"board.artist","to":"board.picker","proof":{"file":"menu.js","startLine":2,"endLine":4}}`. The target is a Screen item or its caption. An existing directed part-page connection supplies its own evidence. |
+| `screen` | Optional `caption` reference naming the screen technology and up to three `columns` such as `{"heading":"Inputs","items":["board.picker"]}`. Each column takes one to eight proved lines. |
+| `starts` | Up to four arrows from a Screen item or its caption into the first Brain box of a path. Use `from`, `to` and a `proof` like a person entry. If a part page already proves that connection, its directed link is sufficient. Trace the screen action into the named handler before adding the arrow. |
+| `brainCaption`, `stages` | Optional technology caption reference. Give 3–8 stages, each with a unique `heading` and 1–4 `boxes`. Place every non-stop journey box once. Each path advances to the right and may skip a stage. |
+| `questions` | Part-page questions bring their stop automatically. For a new decision, supply `{"ref":"board.ready","stop":"board.empty","proof":{"file":"mix.js","startLine":7,"endLine":9}}`. Give the question and stop their own proved cards as well. The tool places the stop below the question. |
+| `saved`, `written` | Identify the final boxes that hold saved results, up to four. For “What is written”, supply up to eight compact entries, each naming a sheet and what writes it. |
+| `side` | Up to six services or stores. Give each a short title, a tag and three or four lines proved by its source. |
+| `dataCaption`, `data` | Optional data caption reference and up to eight sheets, one card per sheet with its name and two lines. |
+| `numbers` | Up to ten numbers. Include the unit and the decision each number controls. |
+| `membership` | For cards around the paths, list the journeys that use each card, e.g. `{"ref":"board.artist","paths":[1,3]}`. Count paths from 1. A shared card may light for several buttons. The Brain takes its membership from the ordered paths. |
+
+Give each visible reference a single place on the board. The same file can prove distinct cards when it shows both claims. Use `links` beside `board` for each consecutive pair in a journey that has no part-page connection. The proof must show the action that leads from the first box to the second. Leave a person, line, number or whole band out if its evidence is missing. If the tool refuses a crowded drawing, reduce the amount of text, the boxes, or the journeys named in the reason.
+
+For a readable board, keep path names to 24 characters, stage headings to 16 and Screen column headings to 24. A side tag can use up to 12. For new Brain and People cards give one quiet line at most, and for data cards give at most two. Keep those titles and individual lines, and each line of a side card, within 64 characters. A compact Screen statement, caption or written row gets up to 80 characters in total, and a number gets up to 38. The tool can ask for fewer or shorter numbers when they would fill more than a laptop row. Full words and source lines stay in the panel when a tight box shortens its label.
+
+#### Earlier End to end lists
+
+Lists without `board` use the original layout. Each path has a button `name` and a list of `boxes` in request order. The last page draws a shared box or connection once, even when several paths use it.
 
 Keep each title, description and proof on the original part page. Add a missing box there before naming it in a journey. The compact card opens the same panel. A question brings its red stop with it. To show a journey that ends at that stop, name the question and then its stop as the last box.
 
@@ -200,7 +247,7 @@ Give each journey a distinct name. “Everything” and “Where it stops” bel
 
 ### Readable sizes
 
-End to end accepts 1–12 paths with 2–64 boxes per path. The drawing has room for up to 80 distinct cards, including automatic stops, 96 distinct arrows and 10 successive server columns. A crowded join can reach the space limit sooner.
+End to end lists without `board` accept 1–12 paths with 2–64 boxes per path. The drawing has room for up to 80 distinct cards, including automatic stops, 96 distinct arrows and 10 successive server columns. A crowded join can reach the space limit sooner.
 
 The Frontend page can hold 1–64 screens, up to 96 arrows, 64 shared pieces and 96 page addresses. Each arrow must point to a different screen. List a given direction between two screens once.
 
@@ -251,7 +298,7 @@ Unlisted values under ordinary names and values assembled in unfamiliar ways can
 
 ## The fresh reader's result
 
-Draw the list once without a result. Every panel has a number (for example, `id="panel-2"`) and a `data-fingerprint` value in the HTML. Keep that drawing while a fresh agent opens the files and checks the cards. Take the number and fingerprint from the **panel that reader agreed with**. A faded overview card has no panel. A compact copy on End to end links to its original panel.
+Draw the list once without a result. Every panel has a number (for example, `id="panel-2"`) and a `data-fingerprint` value in the HTML. Keep that drawing while a fresh agent opens the files and checks the cards. Take the number and fingerprint from the **panel that reader agreed with**. A faded overview card has no panel. A compact copy on End to end links to its original panel. Each new board card has its own numbered panel and fingerprint. Check its title, lines and tag in the context of its place on the board.
 
 Save a separate UTF-8 JSON file beside the list. In this example, replace the placeholder with the panel's full 64-character fingerprint.
 
@@ -268,6 +315,8 @@ Leave out cards still awaiting a check. For a disagreement, correct the card, dr
 The fingerprint covers the panel number, words, file, range and source lines. If a panel moves to a different number or any of that evidence changes, have it checked again. For masked words or lines, the fingerprint also depends on the local project folder. Moving the project can require a fresh check of those cards. The tool gives numbered reasons for a result it cannot apply and leaves the output alone.
 
 Page numbers follow the reading order. Panel numbers stay with the original cards when you add deeper pages. Each part's function cards have a separate sequence, so numbers can have gaps. Keep the agreements from the previous drawing when adding a deeper page. When removing one, drop just its entries from the result. A change anywhere in a function's cited range calls for a new check, including lines beyond the opening excerpt.
+
+From the installed skill folder containing `SKILL.md`, run this command with the actual paths.
 
 ```sh
 node src/draw.mjs PROJECT_FOLDER LIST.json FINAL.html RESULT.json

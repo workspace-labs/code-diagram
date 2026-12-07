@@ -1,5 +1,5 @@
 # DESIGN.md: code-diagram
-> v2 · Approved 2026-12-07
+> v3 · Approved 2026-12-07
 
 ## The feel
 A control room: quiet, near-black or plain daylight, with colour only where it means something. One look, called Control room, in two colours (Dark and Light) and two styles (Clean and By hand). No other look ships with the skill.
@@ -26,8 +26,10 @@ One more colour carries meaning and is never decoration:
 | Headings | Clean: Outfit · By hand: Patrick Hand | 30 px (page), 21 px (part) |
 | Text | Clean: Outfit · By hand: Patrick Hand | 14.5 px in panels (16.5 px By hand), 12.5 px on cards |
 
-The font files are in `docs/fonts/` (free, SIL Open Font License). The project uses them from there, not
+The font files are in `skills/code-diagram/assets/fonts/` (free, SIL Open Font License), with their licence texts beside them. The project uses them from there, not
 from the internet. Each diagram carries its fonts inside its own file. The real lines of code in a panel use the reader's own fixed-width font.
+
+- Changed 2026-12-07: fonts in `docs/fonts/` → fonts in `skills/code-diagram/assets/fonts/`, because an installed skill carries only its own folder and must find its fonts there.
 
 ## Shapes and spacing
 - **Corners:** 14 px on cards, 20 px on the click panel, fully round on marks and buttons.
@@ -51,6 +53,8 @@ from the internet. Each diagram carries its fonts inside its own file. The real 
 - Wherever a keyboard is used, all interactions support it and have a visible focus ring.
 - Motion stays off for people who turn it off. Nothing on the diagram moves.
 - Colour is never the only sign: "Checked" and "File found only" are always written as words.
+- Card edges keep the quiet Lines colour on purpose, in Dark and in Light. It measures about 1.4 : 1 against the page in Dark and 1.3 : 1 in Light, under the 3 : 1 asked of controls, and stays that way: the quiet edge is the approved look, and a card is found by its words and its mark, not by its edge. The focus ring, arrows (also when faded) and the red stop edge do meet 3 : 1.
+  - Changed 2026-12-07: no line about card edges → card edges stay quiet on purpose, because Mohammad decided so when a builder proposed brighter edges, and no later agent should change them.
 
 ## Ready values
 ```css
