@@ -94,4 +94,4 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 - **How we know it works:** Only after Mohammad says "make it public": the repository is created under workspace-labs on GitHub and the code is pushed. The public page shows the README and the first release, and installing the skill from that page on another computer draws a diagram of a project there.
   - Changed 2026-12-07: the public page shows the clinic example and draws the clinic → it shows no example project and draws a project on that computer, because the clinic is removed.
 - **Built:** Mohammad said to make it public once it had been tested on his Windows computer and passed; it passed there on 2026-12-08 and he confirmed. The repository under workspace-labs is public with the README and the first release, 0.1.0. Before that, the skill was installed from the private repository on the Windows computer and drew a diagram of a project there.
-- **Status:** ◐ waiting for your check (the public page and an install from it, 2026-12-08)
+- **Status:** ✅ checked 2026-12-08
