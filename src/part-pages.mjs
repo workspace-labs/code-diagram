@@ -1,5 +1,6 @@
 // Turn a page list into display fields and proof references. Keep row numbers in
 // validation messages, as user-supplied names can contain private information.
+import { bindHiddenWords } from './card-checks.mjs';
 import { databaseLayoutProblem } from './sheet-layout.mjs';
 import { prepareFrontend } from './frontend.mjs';
 import { prepareBackend } from './backend.mjs';
@@ -179,12 +180,28 @@ export function preparePages(list) {
 
 // Walk only the validated structure above. Source proofs, including inherited
 // ones, are shared by index. IDs are generated here and never contain list text.
-export function resolvePages(pages, proofs, hide) {
+export function resolvePages(pages, proofs, hide, localIdentity) {
+  // A relationship panel also names its endpoints. Preserve changes to their
+  // original words when two different names both display as “[hidden]”.
+  const names = new Map([
+    ...(pages.frontend?.screens || []).map(screen => [screen.id, screen.title]),
+    ...(pages.database?.sheets || []).map(sheet => [sheet.id, sheet.name]),
+  ]);
   function visit(value, field) {
     if (field === 'proof') return proofs[value];
     if (Array.isArray(value)) return value.map(item => visit(item));
     if (typeof value === 'string') return ['id', 'from', 'to'].includes(field) ? value : hide(value);
-    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, visit(item, name)]));
+    const entries = Object.entries(value);
+    const safe = Object.fromEntries(entries.map(([name, item]) => [name, visit(item, name)]));
+    if (safe.proof) {
+      const hiddenWords = entries.filter(([name, item]) => typeof item === 'string' && safe[name] !== item);
+      for (const end of ['from', 'to']) {
+        const name = names.get(value[end]);
+        if (name && name !== hide(name)) hiddenWords.push([end, name]);
+      }
+      safe.proof = bindHiddenWords(safe.proof, localIdentity, hiddenWords);
+    }
+    return safe;
   }
   const { endToEnd, ...parts } = pages;
   const resolved = visit(parts);

@@ -1,3 +1,4 @@
+import { bindHiddenEvidence } from './card-checks.mjs';
 import { collectExpressionLiterals, collectLookupDefaults } from './declared-key-values.mjs';
 import { collectEnvironmentValues } from './environment-values.mjs';
 import { Refusal } from './refusal.mjs';
@@ -252,7 +253,8 @@ export async function createRedactor(projectFolder, list) {
     return hideText(text);
   }
 
-  function redactProof({ file, startLine, endLine, lines: source }) {
+  function redactProof(original, localIdentity, hiddenWords = []) {
+    const { file, startLine, endLine, lines: source } = original;
     const env = environments.get(file);
     const lines = source.map((line, index) => {
       if (!env) return hide(line);
@@ -260,10 +262,11 @@ export async function createRedactor(projectFolder, list) {
       if (env.lines[row] !== line) throw new Refusal('1. An environment file changed during the drawing. Run the tool again.');
       return hideText(line, env.valueRanges[row]);
     });
-    return { file, startLine, endLine, lines, hiddenLines: lines.some((line, index) => line !== source[index]) };
+    const safe = { file, startLine, endLine, lines, hiddenLines: lines.some((line, index) => line !== source[index]) };
+    return bindHiddenEvidence(safe, original, localIdentity, hiddenWords);
   }
 
-  function redactPart({ project, part }) {
+  function redactPart({ project, part, localIdentity }) {
     // A cropped range can start in the middle of a tag or a string. Use the
     // full-file context whenever the reader already supplied it.
     for (const card of part.cards) {
@@ -273,10 +276,12 @@ export async function createRedactor(projectFolder, list) {
     const cards = part.cards.map(card => {
       // A missing card and all first-page headings are fixed tool text.
       if (part.overview && card.status === 'missing') return card;
-      return {
-        ...card, ...redactProof(card), title: part.overview ? card.title : hide(card.title),
-        description: hide(card.description),
-      };
+      const title = part.overview ? card.title : hide(card.title);
+      const description = hide(card.description);
+      const hiddenWords = title !== card.title || description !== card.description
+        ? [card.title, card.description] : [];
+      const safe = redactProof(card, localIdentity, hiddenWords);
+      return Object.assign(safe, { title, description }, part.overview ? { status: card.status } : {});
     });
     return { project: hide(project), part: { ...part, name: part.overview ? part.name : hide(part.name), cards } };
   }

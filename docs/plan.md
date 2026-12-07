@@ -62,7 +62,8 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 ### Step 8: The fresh-agent check, the marks and the count
 - **Covers:** M7, TRD: Brain (fresh-agent check), TRD: AI part (When it is wrong)
 - **How we know it works:** In a tool that can start a fresh copy of the agent: every card is marked "Checked", the count strip says how many of how many were checked, and the agent says in the chat that a fresh agent checked every card. Put one wrong sentence into a card's words by hand: the fresh agent reports that card, and the corrected diagram says what the file really does. Run it again with the fresh copy turned off: every card is marked "File found only", the count says none were checked, and the agent says in the chat that nobody checked the meaning. Every diagram carries the line that an AI agent drew it, that it can be wrong, and that it does not look for what is wrong.
-- **Status:** not started
+- **Built:** Every card with source lines shows CHECKED or FILE FOUND ONLY, and the count under the title tells the reader how many a fresh agent agreed with. Each panel explains its mark. The tool accepts agreements for the exact words and lines the reader checked and refuses stale agreements.
+- **Status:** ✅ checked 2026-12-07
 
 ### Step 9: A part opened deeper
 - **Covers:** M8

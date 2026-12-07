@@ -19,6 +19,6 @@ export async function readDiagram(folder, list) {
   }
   const model = await readPart(folder, firstPage, redactor, details);
   const safe = redactor.redactPart(model);
-  const proofs = model.proofs.map(redactor.redactProof);
-  return { ...safe, pages: resolvePages(details.pages, proofs, redactor.hide) };
+  const proofs = model.proofs.map(proof => redactor.redactProof(proof, model.localIdentity));
+  return { ...safe, pages: resolvePages(details.pages, proofs, redactor.hide, model.localIdentity) };
 }

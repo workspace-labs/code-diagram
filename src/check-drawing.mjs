@@ -1,0 +1,23 @@
+export function checkMark(checked) {
+  return checked
+    ? '<span class="check-mark checked">CHECKED</span>'
+    : '<span class="check-mark found-only">FILE FOUND ONLY</span>';
+}
+
+export function checkNote(checked) {
+  const sentence = checked
+    ? 'A fresh agent, which did not draw this card, read these lines and agreed with the words above.'
+    : 'Nobody checked the words above against these lines. Read them yourself, or ask for a check.';
+  return `<p class="check-note">${sentence}</p>`;
+}
+
+export function checkStrip({ checked, total }) {
+  const complete = checked === total;
+  let sentence = 'The files exist, but nobody checked that the cards say what the files do.';
+  if (checked > 0) {
+    sentence = complete ? 'A fresh agent opened every file and agreed with every card.'
+      : `A fresh agent agreed with ${checked} cards. The other ${total - checked} show FILE FOUND ONLY.`;
+  }
+  const honesty = 'Drawn by an AI agent from the code. It can be wrong: select a card to see the real lines. It shows how the project works and does not look for what is wrong.';
+  return `<div class="check-strip"><b class="check-count ${complete ? 'checked' : 'found-only'}">${checked} OF ${total} CHECKED</b><p>${sentence}</p><p class="check-honesty">${honesty}</p></div>`;
+}

@@ -1,3 +1,4 @@
+import { checkMark } from './check-drawing.mjs';
 import { bandNames, endLayouts } from './end-layout.mjs';
 
 function escape(value) {
@@ -90,11 +91,11 @@ export function renderEnd(graph,original) {
     return `<div class="end-band end-position" data-band="${band.band}" style="${pos}"><h3 class="end-position" style="${heading}">${bandNames[band.band]}</h3></div>`;
   });
   const cards = graph.nodes.map(node => {
-    const { title,description,panelId } = original(node.id);
+    const { title,description,panelId,checked } = original(node.id);
     const pos = placement(wide.cards.get(node.id),phone.cards.get(node.id),wide,phone);
     const stopped = node.kind === 'stop' || graph.edges.some(e => e.from === node.id && e.kind === 'no');
     return `<a href="#${escape(panelId)}" data-ref="${escape(node.id)}" class="end-card end-position end-${node.kind} ${memberships(node.paths,stopped)}" style="${pos}">
-      <span class="end-title">${escape(title)}</span><span class="end-caption">${escape(description || title)}</span></a>`;
+      <span class="end-title">${escape(title)}</span><span class="end-caption">${escape(description || title)}</span>${checkMark(checked)}</a>`;
   });
   const breakpoint = Math.ceil(wide.w*8*.84);
   return `<style>${selectionRules(graph)}

@@ -103,14 +103,22 @@ test('thirty doors, fifteen linked sheets of twenty-five columns, and thirty key
   verifyPanelLinks(html);
 });
 
-// Keep the approved fingerprints. Only the new title-bar paragraph may differ.
+// Keep the approved fingerprints. Exclude only the date and the check
+// presentation added since those versions. All earlier HTML and CSS must match.
 function earlierHtmlHash(html) {
   const stamp = /(?<=<\/h1>)<p class="hint file" id="diagram-stamp" [^<>]+>Drawn [^<>]+<\/p>(?=<\/header>)/gu;
   assert.equal([...html.matchAll(stamp)].length, 1);
-  return createHash('sha256').update(html.replace(stamp, '').replaceAll('\r\n', '\n')).digest('hex');
+  const earlier = html.replaceAll('\r\n', '\n')
+    .replace(stamp, '')
+    .replace(/\/\* Card checks \*\/[\s\S]*?\/\* End card checks \*\/\n/u, '')
+    .replace(/<div class="check-strip"><b class="check-count found-only">[^<]+<\/b><p>[^<]+<\/p><p class="check-honesty">[^<]+<\/p><\/div>/u, '')
+    .replaceAll('<span class="check-mark found-only">FILE FOUND ONLY</span>', '')
+    .replace(/<p class="check-note">[^<]+<\/p>/gu, '')
+    .replace(/ data-fingerprint="[a-f0-9]{64}"(?=>)/gu, '');
+  return createHash('sha256').update(earlier).digest('hex');
 }
 
-test('both earlier list formats match the complete HTML from the approved baseline except the date line', async t => {
+test('both earlier list formats match the complete HTML from the approved baseline apart from the date and check information', async t => {
   const card = { title: 'Frontend', description: 'Draw the palette.', ...proof };
   const cases = [
     [{ overview: overview(['Frontend']) }, '27422706404f3a75912afc3caaaecbd3a6f65924de8817f7db238a042e2a37f7'],

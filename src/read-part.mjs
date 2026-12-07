@@ -120,9 +120,15 @@ export async function readPart(projectDir, list, redactor, details) {
   const entries = input.map((card, index) => ({ card, overview, index }));
   for (const card of details?.proofs ?? []) entries.push({ card, proofLabel: card.title });
   let root;
+  let localIdentity;
   try {
     const resolved = await realpath(projectDir);
-    if ((await stat(resolved)).isDirectory()) root = resolved;
+    const info = await stat(resolved, { bigint: true });
+    if (info.isDirectory()) {
+      root = resolved;
+      // Stays in the reader; moving a project copy calls for a new check of masked evidence.
+      localIdentity = [resolved, String(info.dev), String(info.ino), String(info.birthtimeNs)];
+    }
   } catch {
     // Report the same plain reason for an absent or unreadable project folder.
   }
@@ -156,7 +162,7 @@ export async function readPart(projectDir, list, redactor, details) {
   }
   const cards = input.map(withLines);
   const part = overview ? buildOverview(cards) : { name: list.part.name, cards };
-  const result = { project: list.project, part };
+  const result = { project: list.project, part, localIdentity };
   if (details) result.proofs = details.proofs.map(withLines);
   return result;
 }

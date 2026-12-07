@@ -1,4 +1,5 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
+import { resultEntries } from './card-checks.mjs';
 import { readDiagramStamp, stampSentence } from './diagram-stamp.mjs';
 import { readProjectVersion } from './project-version.mjs';
 import { readDiagram } from './read-diagram.mjs';
@@ -32,26 +33,30 @@ async function compare(projectFolder, diagramFile) {
     : 'This diagram matches the code version and there are no changes not yet saved.';
 }
 
-async function draw(projectFolder, listFile, outputFile) {
+async function readJson(file, label) {
   let input;
   try {
-    input = await readFile(listFile);
+    input = await readFile(file);
   } catch {
-    throw new Refusal('1. The card list could not be read. Choose a readable JSON file.');
+    throw new Refusal(`1. The ${label} could not be read. Choose a readable JSON file.`);
   }
-  let list;
   try {
-    list = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(input));
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(input));
   } catch {
-    throw new Refusal('1. The card list must be a UTF-8 text file containing valid JSON.');
+    throw new Refusal(`1. The ${label} must be a UTF-8 text file containing valid JSON.`);
   }
+}
+
+async function draw(projectFolder, listFile, outputFile, resultFile) {
+  const list = await readJson(listFile, 'card list');
+  const agreed = resultFile === undefined ? [] : resultEntries(await readJson(resultFile, 'check result'));
   const version = await readProjectVersion(projectFolder);
   const model = await readDiagram(projectFolder, list);
   const after = await readProjectVersion(projectFolder);
   if (version.commit !== after.commit || version.dirty !== after.dirty || version.reason !== after.reason) {
     throw new Refusal('The code version changed while the files were being read. Run the drawing tool again.');
   }
-  const html = await renderPage(model, version);
+  const html = await renderPage(model, version, agreed);
   try {
     await writeFile(outputFile, html, { flag: 'wx' });
   } catch (error) {
@@ -63,8 +68,8 @@ async function draw(projectFolder, listFile, outputFile) {
 
 try {
   const args = process.argv.slice(2);
-  if (args.length !== 3) {
-    throw new Refusal('Use node src/draw.mjs PROJECT_FOLDER LIST.json NEW_DIAGRAM.html to draw or node src/draw.mjs --check PROJECT_FOLDER DIAGRAM.html to compare.');
+  if (args.length !== 3 && (args[0] === '--check' || args.length !== 4)) {
+    throw new Refusal('Use node src/draw.mjs PROJECT_FOLDER LIST.json NEW_DIAGRAM.html [RESULT.json] to draw or node src/draw.mjs --check PROJECT_FOLDER DIAGRAM.html to compare.');
   }
   console.log(args[0] === '--check' ? await compare(args[1], args[2]) : await draw(...args));
 } catch (error) {

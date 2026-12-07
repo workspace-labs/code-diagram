@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises';
+import { makeCardChecks } from './card-checks.mjs';
+import { checkMark, checkStrip, checkNote } from './check-drawing.mjs';
 import { renderShape } from './page-shapes.mjs';
 import { endCatalog } from './end-model.mjs';
 import { renderEnd } from './end-drawing.mjs';
@@ -12,7 +14,7 @@ function cardRow(cards, firstIndex, total) {
   const links = cards.map((card, offset) => {
     const number = firstIndex + offset + 1;
     return `<a class="card${number === total ? ' last-card' : ''}" id="card-${number}" href="#panel-${number}">
-        <span class="card-title">${text(card.title)}</span>
+        <span class="card-title">${text(card.title)}</span>${checkMark(card.check.checked)}
         <span class="file">${text(card.file)}</span>
       </a>`;
   });
@@ -28,7 +30,7 @@ function overviewCard(card, index) {
   const number = index + 1;
   const range = card.startLine === card.endLine ? `line ${card.startLine}` : `lines ${card.startLine}–${card.endLine}`;
   return `<a class="card" id="card-${number}" href="#panel-${number}">
-        ${words}
+        ${words}${checkMark(card.check.checked)}
         <span class="file">${text(card.file)} · ${range}</span>
       </a>`;
 }
@@ -46,13 +48,13 @@ function panel(card, index) {
   const rows = card.lines.map((line, offset) =>
     `<span class="source-line"><span class="line-number">${card.startLine + offset}</span><code>${text(line)}</code></span>`
   );
-  return `<aside class="panel" id="panel-${number}" tabindex="-1" aria-labelledby="name-${number}">
+  return `<aside class="panel" id="panel-${number}" tabindex="-1" aria-labelledby="name-${number}" data-fingerprint="${card.check.fingerprint}">
     <a class="close" href="#card-${number}" aria-label="Close panel and return to card">×</a>
-    <h2 id="name-${number}">${text(card.title)}</h2>
+    ${checkMark(card.check.checked)}<h2 id="name-${number}">${text(card.title)}</h2>
     <p class="file">${text(card.file)}</p>
     <section><h3>What the agent says it does</h3><p>${text(card.description)}</p></section>
     <section><h3>The real lines</h3><p class="file">Copied from the file, lines ${card.startLine} to ${card.endLine}${card.hiddenLines ? '. Secret letters were hidden in these lines.' : ''}</p>
-      <pre tabindex="0" aria-label="Numbered source lines">${rows.join('\n')}</pre>
+      <pre tabindex="0" aria-label="Numbered source lines">${rows.join('\n')}</pre>${checkNote(card.check.checked)}
     </section>
   </aside>`;
 }
@@ -65,19 +67,20 @@ const shapes = [
   ['keys', 'Keys and secrets', 'The names of the keys, where they live, and what uses them.'],
 ];
 
-function scrollingSections(part, pages, overview, panels) {
+function scrollingSections(part, pages, overview, panels, checks) {
   let cardIndex = part.cards.length;
   // Identity distinguishes two boxes even when their titles and evidence match.
   const originals = new Map();
   function box(title, description, proof, cssClass, innerHtml, item) {
     const index = cardIndex++;
+    const check = checks.card(index + 1, title, description || title, proof);
     if (pages.endToEnd && item) {
-      originals.set(item, { title, description: description || proof.file, panelId: 'panel-' + (index + 1) });
+      originals.set(item, { title, checked: check.checked, description: description || proof.file, panelId: 'panel-' + (index + 1) });
     }
-    panels.push(panel({ ...proof, title, description: description || title }, index));
+    panels.push(panel({ ...proof, check, title, description: description || title }, index));
     const words = innerHtml ?? `<span class="box-title">${text(title)}</span>${
       description ? `<span class="box-description">${text(description)}</span>` : ''}`;
-    return `<a class="${cssClass}" id="card-${index + 1}" href="#panel-${index + 1}">${words}</a>`;
+    return `<a class="${cssClass}" id="card-${index + 1}" href="#panel-${index + 1}">${words}${checkMark(check.checked)}</a>`;
   }
   const overviewSummary = part.cards.some(card => card.status === 'found')
     ? 'The parts found in the code. Select a card with a file to see its lines.'
@@ -106,23 +109,28 @@ function scrollingSections(part, pages, overview, panels) {
   }).join('\n');
 }
 
-export async function renderPage({ project, part, pages }, version) {
-  const [css, font, license, overviewCss] = await Promise.all([
+export async function renderPage({ project, part, pages }, version, agreed = []) {
+  const checks = makeCardChecks(agreed);
+  const firstCards = part.cards.map((card, index) => card.status === 'missing' ? card : {
+    ...card, check: checks.card(index + 1, card.title, card.description, card),
+  });
+  const [css, font, license, overviewCss, checkCss] = await Promise.all([
     readFile(new URL('./diagram.css', import.meta.url), 'utf8'),
     readFile(new URL('../docs/fonts/Outfit.woff2', import.meta.url), 'base64'),
     readFile(new URL('../docs/fonts/Outfit-OFL.txt', import.meta.url), 'utf8'),
     part.overview ? readFile(new URL('./overview.css', import.meta.url), 'utf8') : '',
+    readFile(new URL('./card-checks.css', import.meta.url), 'utf8'),
   ]);
   let hint = 'Select a card to see the file and its lines.';
   let cards;
   if (part.overview) {
-    cards = `<div class="flow overview">${part.cards.map(overviewCard).join('\n')}</div>`;
+    cards = `<div class="flow overview">${firstCards.map(overviewCard).join('\n')}</div>`;
     hint = part.cards.some(card => card.status === 'found') ? 'Select a card with a file to see its lines.' : '';
   } else {
-    cards = partFlow(part.cards);
+    cards = partFlow(firstCards);
   }
-  const panels = part.cards.flatMap((card, index) => card.status === 'missing' ? [] : [panel(card, index)]);
-  const content = pages ? scrollingSections(part, pages, cards, panels) : `<h2>${text(part.name)}</h2>
+  const panels = firstCards.flatMap((card, index) => card.status === 'missing' ? [] : [panel(card, index)]);
+  const content = pages ? scrollingSections(part, pages, cards, panels, checks) : `<h2>${text(part.name)}</h2>
     ${hint ? `<p class="hint">${hint}</p>` : ''}
     ${cards}`;
   const styles = ['scrolling.css', 'page-shapes.css'];
@@ -143,13 +151,13 @@ export async function renderPage({ project, part, pages }, version) {
       src: url(data:font/woff2;base64,${font}) format('woff2');
       font-weight: 100 900;
     }
-    ${css}${overviewCss}${scrollCss}
+    ${css}${overviewCss}${scrollCss}${checkCss}
   </style>
 </head>
 <body>
   <header><h1>${text(project)} <span>— how it works inside</span></h1>${version ? renderDiagramStamp(version) : ''}</header>
   <main${pages ? ' class="scrolling"' : ''}>
-    ${content}
+    ${checkStrip(checks.finish())}${content}
   </main>
   ${panels.join('\n')}
   <template id="outfit-license"><pre>${text(license)}</pre></template>

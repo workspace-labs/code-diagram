@@ -70,6 +70,9 @@ function place(graph, groups, phone) {
     [bandsById.get(from),bandsById.get(to)].some(b => b === 'people' || b === 'screens'));
   // Leave outside rails only when a path actually skips the server.
   const serverInset = bypasses.length ? Math.min(8,2 + Math.ceil(bypasses.length/2)) : 0;
+  // Eight 8px rows fit the title, caption and mark with room inside every edge.
+  const cardHeight = 8;
+  const cardGap = 5;
   const cards = new Map(), bands = [];
   let y = 1;
   for (const [band, group] of Object.entries(groups)) {
@@ -93,14 +96,14 @@ function place(graph, groups, phone) {
       const serverRow = !phone && band === 'server';
       const pitch = Math.floor((frameWidth - 6) / (serverRow ? columns : row.length));
       const w = phone ? 24 : Math.min(serverRow ? 24 : 36, pitch - 5);
-      const h = band === 'server' ? 8 : 7;
       for (const [i, slot] of row.entries()) {
         const col = serverRow ? slot.level : i;
         const x = phone ? 10 : frameX + 3 + col * pitch + Math.floor((pitch - w) / 2);
-        cards.set(slot.node.id, { x, y, w, h });
-        if (slot.stop) cards.set(slot.stop.id, { x, y:y+h+5, w, h:6 });
+        cards.set(slot.node.id, { x, y, w, h: cardHeight });
+        if (slot.stop) cards.set(slot.stop.id, { x, y: y + cardHeight + cardGap, w, h: cardHeight });
       }
-      y += h + (row.some(s => s.stop) ? 11 : 0) + 5;
+      y += cardHeight + cardGap;
+      if (row.some(slot => slot.stop)) y += cardHeight + cardGap;
     }
     bands.push({ band, heading, x:frameX, w:frameWidth, y:start, h:y-start-2 });
     y += 1;

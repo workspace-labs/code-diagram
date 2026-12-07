@@ -225,3 +225,27 @@ When a card shows a root `.env` or `.env.*` file, it hides values on their own s
 For a scrolling list, naming a setting on the Keys page also lets the tool recognize its literal values, including quoted defaults and joined strings in common JavaScript, TypeScript and Python assignments. A scrolling list is refused if masking would change a proof's file path. Prefer short source ranges that show how the code reads or uses the setting by name.
 
 Unlisted values under ordinary names and values assembled in unfamiliar ways can escape recognition. Inspect the panels before sharing. If a range would disclose a value, choose source lines that show the key by name and draw to a fresh file.
+
+## The fresh reader's result
+
+Draw the list once without a result. Every panel has a number (for example, `id="panel-2"`) and a `data-fingerprint` value in the HTML. Keep that drawing while a fresh agent opens the files and checks the cards. Take the number and fingerprint from the **panel that reader agreed with**. A faded overview card has no panel. A compact copy on End to end links to its original panel.
+
+Save a separate UTF-8 JSON file beside the list. In this example, replace the placeholder with the panel's full 64-character fingerprint.
+
+```json
+{
+  "agreed": [
+    { "card": 2, "fingerprint": "<fingerprint from the agreed panel>" }
+  ]
+}
+```
+
+Leave out cards still awaiting a check. For a disagreement, correct the card, draw again and submit the new words and lines for a fresh reading. Copy the new fingerprint only after agreement.
+
+The fingerprint covers the panel number, words, file, range and source lines. If a panel moves to a different number or any of that evidence changes, have it checked again. For masked words or lines, the fingerprint also depends on the local project folder. Moving the project can require a fresh check of those cards. The tool gives numbered reasons for a result it cannot apply and leaves the output alone.
+
+```sh
+node src/draw.mjs PROJECT_FOLDER LIST.json FINAL.html RESULT.json
+```
+
+The tool confirms that the files and lines exist. CHECKED records what the drawing agent reports about a fresh agent's reading. The tool cannot prove that reading took place. With no result file or an empty `agreed` list, every proof-carrying card shows FILE FOUND ONLY.

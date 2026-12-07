@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Every source-backed card now shows CHECKED or FILE FOUND ONLY. The diagram gives the total under its title, and the panel explains who checked the words against the lines. An optional result file records a fresh agent's agreements. Earlier lists draw with zero agreements, and the tool refuses unknown cards and stale agreements.
+
 - Every diagram shows when it was drawn, its saved code version when available, and whether the project had unsaved changes. The drawing tool can compare an existing diagram with the project. When both readings have unsaved changes at the same commit, it reports that it cannot confirm the diagram and the agent redraws every page.
 
 - Added the optional End to end page. Named journeys connect boxes from the part pages and open their original source panels. Offline path buttons show one journey, every journey, or the decisions where a request can stop.

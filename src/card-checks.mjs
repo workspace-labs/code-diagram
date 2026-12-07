@@ -1,0 +1,75 @@
+import { createHash } from 'node:crypto';
+import { Refusal } from './refusal.mjs';
+
+const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+// Redacted proofs carry an opaque revision in memory. The local file identity
+// keeps a shared diagram from being a public hash of a masked password.
+const privateRevisions = new WeakMap();
+
+export function bindHiddenEvidence(safe, original, localFileIdentity, hiddenWords = []) {
+  if (safe.hiddenLines || hiddenWords.length) {
+    privateRevisions.set(safe, digest([localFileIdentity, original.lines, hiddenWords]));
+  }
+  return safe;
+}
+
+export function bindHiddenWords(proof, localFileIdentity, hiddenWords) {
+  if (!hiddenWords.length) return proof;
+  const copy = { ...proof };
+  privateRevisions.set(copy, digest([privateRevisions.get(proof), localFileIdentity, hiddenWords]));
+  return copy;
+}
+
+function refuse(problems) {
+  if (problems.length) throw new Refusal(problems.map((reason, index) => `${index + 1}. ${reason}`).join('\n'));
+}
+
+export function resultEntries(result) {
+  if (!result || Object.keys(result).length !== 1 || !Array.isArray(result.agreed)) {
+    throw new Refusal('1. The check result needs an object containing only an agreed list.');
+  }
+  return result.agreed;
+}
+
+export function makeCardChecks(agreed = []) {
+  const reports = new Map();
+  const problems = [];
+  for (const [index, entry] of agreed.entries()) {
+    const label = 'Check result entry ' + (index + 1);
+    if (!entry || !Number.isSafeInteger(entry.card) || entry.card < 1 ||
+        typeof entry.fingerprint !== 'string' || !/^[0-9a-f]{64}$/u.test(entry.fingerprint) ||
+        Object.keys(entry).length !== 2) {
+      problems.push(label + ' needs a positive card number and the fingerprint from its drawn panel.');
+    } else if (reports.has(entry.card)) {
+      problems.push(label + ' repeats card ' + entry.card + '. Record its agreement only once.');
+    } else {
+      reports.set(entry.card, entry.fingerprint);
+    }
+  }
+  refuse(problems);
+
+  let total = 0;
+  let checked = 0;
+  function card(number, title, description, proof) {
+    total++;
+    const fingerprint = digest([number, title, description, proof.file, proof.startLine, proof.endLine,
+      proof.lines, privateRevisions.get(proof)]);
+    const reported = reports.get(number);
+    if (reported !== undefined) {
+      reports.delete(number);
+      if (reported !== fingerprint) {
+        problems.push(`The agreement for card ${number} does not match its current words, file or lines. Have the current card checked again.`);
+      } else {
+        checked++;
+      }
+    }
+    return { checked: reported === fingerprint, fingerprint };
+  }
+  function finish() {
+    for (const number of reports.keys()) problems.push(`The check result names card ${number}, which has no panel in this list.`);
+    refuse(problems);
+    return { checked, total };
+  }
+  return { card, finish };
+}

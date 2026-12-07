@@ -1,0 +1,87 @@
+/* Card checks */
+.check-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  max-width: 1600px;
+  margin: 0 auto 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.scrolling .check-strip { margin-block: 16px 0; }
+.check-honesty {
+  flex: 1 1 28em;
+  max-width: 48em;
+  margin-inline-start: auto;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.check-count, .check-mark {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 999px;
+  background: var(--quiet);
+  color: var(--page);
+  text-align: center;
+  font-size: 9px;
+  line-height: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.check-mark { padding-inline: 6px; }
+.check-count, .panel > .check-mark { padding: 4px 12px; font-size: 11px; letter-spacing: .04em; }
+.check-count.checked, .check-mark.checked { background: var(--color-works, #55c26a); }
+.panel > .check-mark { margin-bottom: 8px; }
+.panel section .check-note { color: var(--quiet); font-size: 12.5px; }
+
+.card .check-mark, .shape-box .check-mark {
+  order: -1;
+  align-self: flex-end;
+}
+.card { gap: 4px; }
+.overview .card { gap: 8px; }
+.card:not(.missing) { display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: center; }
+.card > .card-title { grid-area: 1/1; }
+.card > .check-mark { grid-area: 1/2; align-self: start; }
+.card > .card-description, .card > .file { grid-column: 1/-1; }
+.overview .card:not(.missing) { align-content: start; grid-template-rows: auto 1fr auto; }
+.shape-box:is(.shape-question, .shape-refusal) .check-mark, .end-card .check-mark { order: 1; align-self: center; }
+.back-card { padding-block: 2px; gap: 1px; }
+.end-card .check-mark, .back-card .check-mark { flex: none; }
+.shape-open .check-mark { order: 1; align-self: start; justify-self: center; margin-top: 4px; }
+
+.fe-page { grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) auto; }
+.fe-page > span:nth-child(3) { color: var(--quiet); }
+.fe-page .check-mark:last-child, .sheet-column .check-mark { color: var(--page); }
+.fe-arrow-proof {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 16px;
+  justify-items: center;
+}
+.fe-arrow-proof .fe-info { width: 16px; }
+.fe-arrow-proof .fe-arrow-words { max-width: 100%; }
+.fe-arrow-proof .check-mark { grid-column: 1/-1; }
+.sheet-name .check-mark, .sheet-column .check-mark { grid-column: 1/-1; justify-self: end; }
+.sheet-name, .sheet-column { row-gap: 2px; }
+.link-name .check-mark { display: block; margin-inline: auto; }
+@media (min-width: 861px) {
+  .paired .link-name { display: block; overflow: visible; }
+  .paired .link-name > span:first-child {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; line-height: 12px;
+  }
+}
+@media (max-width: 860px) {
+  .check-honesty { flex-basis: 100%; max-width: none; }
+  .shape-open .check-mark { align-self: center; }
+}
+@media (max-width: 720px) {
+  .fe-page { grid-template-columns: minmax(0,1fr); }
+}
+/* End card checks */
