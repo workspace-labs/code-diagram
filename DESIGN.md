@@ -1,0 +1,91 @@
+# DESIGN.md: code-diagram
+> v2 · Approved 2026-12-07
+
+## The feel
+A control room: quiet, near-black or plain daylight, with colour only where it means something. One look, called Control room, in two colours (Dark and Light) and two styles (Clean and By hand). No other look ships with the skill.
+
+## Colors
+| Name | Color | Used for |
+|---|---|---|
+| Background | Dark #0e1011 · Light #eef0f0 | the page |
+| Card | Dark #141618 · Light #ffffff | cards, panels, the count strip |
+| Text | Dark #f1f2f2 · Light #0e1011 | all reading text |
+| Quiet text | Dark #9a9ea2 · Light #5d6165 | file names, hints, second lines, the "File found only" mark |
+| Main color | Dark #ffffff · Light #0e1011 | the working path, the lit button, focus rings |
+| On main | Dark #0e1011 · Light #ffffff | text on the main color |
+| Lines | Dark #2b2e31 · Light #d3d6d8 | dividers and card edges |
+| Error | Dark #e5412d · Light #c2321f | a stop, where a request ends early |
+
+One more colour carries meaning and is never decoration:
+- **Works:** Dark #55c26a · Light #1f7a34. A step that works, and the "Checked" mark.
+- Changed 2026-12-07: the Error colour was also for ATTENTION, and a Disagrees colour (Dark #f0913a · Light #a35709) marked where documents disagree with the code → both uses parked with those features (PRD v3). The values stay written here for the day they return.
+
+## Fonts
+| Use | Font | Size |
+|---|---|---|
+| Headings | Clean: Outfit · By hand: Patrick Hand | 30 px (page), 21 px (part) |
+| Text | Clean: Outfit · By hand: Patrick Hand | 14.5 px in panels (16.5 px By hand), 12.5 px on cards |
+
+The font files are in `docs/fonts/` (free, SIL Open Font License). The project uses them from there, not
+from the internet. Each diagram carries its fonts inside its own file. The real lines of code in a panel use the reader's own fixed-width font.
+
+## Shapes and spacing
+- **Corners:** 14 px on cards, 20 px on the click panel, fully round on marks and buttons.
+- **Spacing:** steps of 4, 8, 16, 24 and 32 px; nothing in between.
+- **By hand:** every card and line is drawn as a rough pen stroke, gone over twice, the same on every build.
+
+## Pieces
+- **Button:** the path buttons in the title bar. A round pill; the chosen one is filled with the Main color, the others are Quiet text. They work with no JavaScript.
+- **Card:** one thing in the project. A 1 px edge, the plain words on the big line, the file name under it in Quiet text, and a mark in its top right corner: "Checked" in the Works colour, or "File found only" in Quiet text. A card with no file is never drawn.
+- **Question:** a six-sided box with the question and the limit under it.
+- **Stop:** a pill with an Error edge, where a request ends early.
+- **Click panel:** opens under the title bar, never on top of it, when a card is clicked. It shows the mark, the name, the file, what the agent says the code does, and under that the real lines copied from the file by the tool, with their line numbers. A key's letters are always hidden.
+- **Count strip:** at the top of the diagram: how many cards, how many a fresh agent checked, and the line that an AI agent drew it and it can be wrong.
+- **Input:** None: the diagram has nothing to type into.
+- **Error message:** None: the diagram shows how the project works and marks nothing as wrong.
+  - Changed 2026-12-07: the ATTENTION mark and the Disagreement mark → parked (PRD v3). Their approved design is kept in the idea folder.
+
+## Must-have rules
+- **Devices:** a browser on a phone or a computer, on Windows, Mac or Linux. Everything opens and can be tapped with no JavaScript.
+- Text contrast at least 4.5 : 1 (measured 2026-12-07 for every text colour and both meaning colours, in Dark and in Light, on the page and on cards). In Light the meaning colours are a little darker than in the first samples, his pick from a before-and-after picture, so small words pass.
+- Wherever a keyboard is used, all interactions support it and have a visible focus ring.
+- Motion stays off for people who turn it off. Nothing on the diagram moves.
+- Colour is never the only sign: "Checked" and "File found only" are always written as words.
+
+## Ready values
+```css
+:root {
+  --color-background: #0e1011;
+  --color-card: #141618;
+  --color-text: #f1f2f2;
+  --color-quiet: #9a9ea2;
+  --color-main: #ffffff;
+  --color-on-main: #0e1011;
+  --color-lines: #2b2e31;
+  --color-error: #e5412d;
+  --color-works: #55c26a;
+  --font-heading: "Outfit", sans-serif;
+  --font-text: "Outfit", sans-serif;
+  --radius: 14px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+}
+:root.light {
+  --color-background: #eef0f0;
+  --color-card: #ffffff;
+  --color-text: #0e1011;
+  --color-quiet: #5d6165;
+  --color-main: #0e1011;
+  --color-on-main: #ffffff;
+  --color-lines: #d3d6d8;
+  --color-error: #c2321f;
+  --color-works: #1f7a34;
+}
+:root.by-hand {
+  --font-heading: "Patrick Hand", cursive;
+  --font-text: "Patrick Hand", cursive;
+}
+```
