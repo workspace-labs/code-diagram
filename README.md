@@ -8,7 +8,7 @@ Ask your AI agent to draw how a built project works. Open any card to read the e
 
 1. You need an AI agent that supports skills and Node.js 20 or later. Install Node.js if needed. Run `node --version` in a terminal and check that the first number is at least 20.
 2. Find your agent’s personal skills folder in its instructions. For example, Codex uses `.codex/skills` in your home folder. Create the folder if needed.
-3. Beside this README, open `skills`. Copy the whole `code-diagram` folder into the agent’s skills folder. Open the copy and check the version in `SKILL.md` under `metadata`. This release is `0.1.1`.
+3. Beside this README, open `skills`. Copy the whole `code-diagram` folder into the agent’s skills folder. Open the copy and check the version in `SKILL.md` under `metadata`. This release is `0.1.2`.
 
 Made and tested on a Mac. Tried on one Windows computer with Node.js 26 and Microsoft Edge: it drew all seven pages for a small project, a fresh reader agreed with every card, the pages opened offline at desktop and phone widths, and the full test suite passed. One test was skipped there because that computer does not allow file links without administrator rights. Linux, Firefox and Safari have not been tried.
 

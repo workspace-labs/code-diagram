@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — 2026-12-08
+
+- The PDF book is no longer planned: code-diagram stays HTML only, because the diagram is read by pressing its cards. Only the PRD changed. The tool and its drawings are unchanged.
+
 ## 0.1.1 — 2026-12-08
 
 - The README now says how to report a security problem privately: the **Report a vulnerability** button is switched on for the repository. The tool and its drawings are unchanged.

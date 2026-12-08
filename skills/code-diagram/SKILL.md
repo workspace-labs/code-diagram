@@ -3,7 +3,7 @@ name: code-diagram
 description: Use when an owner wants a code diagram of a built project. Show which parts exist, then draw the approved parts in one scrolling file with their source lines.
 license: MIT
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
 ---
 
 # Draw the code diagram

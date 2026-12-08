@@ -1,5 +1,5 @@
 # PRD: code-diagram
-> v4 · Approved 2026-12-07
+> v5 · Approved 2026-12-08
 
 ## What it is
 code-diagram is a public skill for AI agents. For a project that is already built, the agent reads the code and draws how the project works inside, as one scrolling HTML page: every part of the project on its own page, and the last page showing everything end to end. It also marks where the documents disagree with the code, and where something was built wrong, with the evidence and how to fix it.
@@ -75,8 +75,9 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 - It never sends the project's code anywhere. It reads on the owner's computer and makes a file on the owner's computer.
 
 ## Later
-- The book: a PDF in A4 and A5, in two styles (Clean and By hand), with the whole map turned on its side after each big part. Its look is already approved.
-- Arabic, for the HTML and the book: plain words in Arabic, names from the screen and the code in English. The agent then asks "Arabic or English?".
+- Arabic, for the HTML: plain words in Arabic, names from the screen and the code in English. The agent then asks "Arabic or English?".
+  - Changed 2026-12-08: for the HTML and the book → for the HTML only.
+- Dropped 2026-12-08: the book (a PDF in A4 and A5). The diagram is read by pressing its cards, and a PDF cannot be pressed, so code-diagram stays HTML only.
 - The other pages: sign-in and who can open what, outside services, background jobs, files and storage, and how the project gets to the user.
 - More built-wrong things to look for, added one at a time.
   - Changed 2026-12-07: parked together with M6.
