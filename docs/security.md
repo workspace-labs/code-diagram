@@ -1,5 +1,5 @@
 # Security: code-diagram
-> v1 · Approved 2026-12-07
+> v3 · Approved 2026-12-09
 
 ## Who can get in
 - Nobody signs in. The skill runs on the owner's computer, inside the agent the owner already uses, and reads only the project the owner points it at.
@@ -17,10 +17,14 @@ Who is not trusted: the text inside the project's files. It was not written by t
 - A file tells the agent to change the project, send something out or run a script → the five things under **Decides alone** in the TRD, proven by the planted-order example before every release.
 - A key's letters end up in a diagram that is later shared → the drawing tool hides the letters of any key in the lines it copies, proven by the made-up-key example before every release.
 - A card says something the code does not do → the real lines sit in the panel, every card carries "Checked" or "File found only", and the count is on the first page.
+- Someone edits the diagram file after it was drawn, so a box says something the agent never wrote → the check compares every panel with its own fingerprint and says the file was changed after it was drawn. It catches a careless edit, not a careful forgery. (added 2026-12-08, on the AI's recommendation)
+- The diagram gives away the names of files it does not draw → the list of the project's files is kept as fingerprints only, never as names. (added 2026-12-08, on the AI's recommendation)
 
 ## Secrets
 - The skill has no keys or passwords of its own.
 - A project's keys are never shown: only a key's name and where it lives, never its letters, also inside the real lines a panel shows.
+  - Changed 2026-12-08: added: the same holds for the "was" line and the "now" line of a changed box. Both pass through the same hiding before they are shown.
+  - Changed 2026-12-09: added: so that a later check can follow a hidden value, a diagram keeps, for each one, where it sat in its line, about how long it was and what kinds of characters it had. It never keeps the letters. Found in the review of version 0.2.0 and written here so the page says what is true.
 - The agent never writes a key's letters in the chat, in the list it hands to the drawing tool, or in any message of the tool.
 
 ## Personal data

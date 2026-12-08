@@ -2,9 +2,9 @@
   "project": {
     "name": "The Code Diagram skill",
     "client": "Mohammad",
-    "date": "2026-12-07",
-    "version": "0.3",
-    "summary": "A skill for an AI agent. For a project that is already built, the agent reads the code and draws how the project works inside: every part on its own page, with the last page showing everything end to end. Every card names its file, and says whether a fresh agent checked it.",
+    "date": "2026-12-08",
+    "version": "0.2.0",
+    "summary": "A skill for an AI agent. For a project that is already built, the agent reads the code and draws how the project works inside: every part on its own page, with the last page showing everything end to end. Every card names its file, and says whether a fresh agent checked it. Later the agent compares an old diagram with the code and marks what changed.",
     "actors": [
       {
         "name": "You",
@@ -23,17 +23,19 @@
       "The agent can read all of the project's code and its documents.",
       "A deeper part and a correction after handover are drawn the same way as the first diagram.",
       "The diagram never shows a key's own letters, only its name and where it lives.",
-      "Finding what was built wrong, and where the documents disagree with the code, are parked. They may become a skill of their own.",
-      "The first version makes the HTML diagram in English. The PDF book and Arabic come later."
+      "The skill makes one HTML diagram in English, in four looks.",
+      "The orange mark says a line is different from when it was drawn. It never says the code is wrong.",
+      "A changed box loses its Checked mark until a fresh agent reads it again."
     ],
     "open_questions": [
       "The keys page is handed over only after a sale is signed. Who decides, and how is it left out?"
-    ]
+    ],
+    "status": "After the change"
   },
   "parts": [
     {
       "title": "Start and ask",
-      "summary": "A project with no code gets no diagram. Then the agent asks where to save the diagram.",
+      "summary": "A project with no code gets no diagram. Then the agent asks where to save the diagram, and whether there is an old one.",
       "lanes": [
         "You",
         "The agent"
@@ -77,11 +79,179 @@
           "result": "Where the diagram is saved"
         },
         {
+          "id": "old",
+          "type": "decision",
+          "lane": "You",
+          "title": "Old diagram?",
+          "branches": [
+            {
+              "label": "No",
+              "to": "ready"
+            },
+            {
+              "label": "Yes",
+              "to": "hasold"
+            }
+          ]
+        },
+        {
+          "id": "hasold",
+          "type": "end",
+          "lane": "The agent",
+          "title": "Has an old diagram",
+          "to_part": 2
+        },
+        {
           "id": "ready",
           "type": "end",
           "lane": "The agent",
           "title": "Ready to read",
-          "to_part": 2
+          "to_part": 4
+        }
+      ]
+    },
+    {
+      "title": "Check an old diagram",
+      "summary": "The agent compares every box with the lines it was drawn from. No saved code version is needed.",
+      "lanes": [
+        "The agent"
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "lane": "The agent",
+          "title": "Has an old diagram"
+        },
+        {
+          "id": "cmp",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Compares each box with the code",
+          "detail": "the lines themselves, no saved version needed",
+          "result": "What changed, box by box"
+        },
+        {
+          "id": "sound",
+          "type": "decision",
+          "lane": "The agent",
+          "title": "Diagram sound?",
+          "detail": "this project, not edited by hand",
+          "branches": [
+            {
+              "label": "Yes",
+              "to": "any"
+            },
+            {
+              "label": "No",
+              "to": "notsound"
+            }
+          ]
+        },
+        {
+          "id": "notsound",
+          "type": "stop",
+          "lane": "The agent",
+          "title": "Not relied on",
+          "detail": "says why"
+        },
+        {
+          "id": "any",
+          "type": "decision",
+          "lane": "The agent",
+          "title": "Anything changed?",
+          "branches": [
+            {
+              "label": "No",
+              "to": "keep"
+            },
+            {
+              "label": "Yes",
+              "to": "changed"
+            }
+          ]
+        },
+        {
+          "id": "changed",
+          "type": "end",
+          "lane": "The agent",
+          "title": "Something changed",
+          "to_part": 3
+        },
+        {
+          "id": "keep",
+          "type": "end",
+          "lane": "The agent",
+          "title": "The diagram is still true"
+        }
+      ]
+    },
+    {
+      "title": "Mark what changed",
+      "summary": "The agent marks the changed boxes orange and still draws the rest. You decide whether they are checked again.",
+      "lanes": [
+        "You",
+        "The agent"
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "lane": "The agent",
+          "title": "Something changed"
+        },
+        {
+          "id": "mark",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Marks the changed boxes",
+          "detail": "orange, with was and now",
+          "result": "Changed boxes named"
+        },
+        {
+          "id": "rest",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Draws the rest as before",
+          "detail": "moved lines keep Checked; a lost file says moved or gone",
+          "result": "A diagram with orange marks"
+        },
+        {
+          "id": "new",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Counts the new files",
+          "detail": "files on no page",
+          "result": "A count on the top strip"
+        },
+        {
+          "id": "again",
+          "type": "decision",
+          "lane": "You",
+          "title": "Check them again?",
+          "branches": [
+            {
+              "label": "Yes",
+              "to": "recheck"
+            },
+            {
+              "label": "No",
+              "to": "marked"
+            }
+          ]
+        },
+        {
+          "id": "recheck",
+          "type": "end",
+          "lane": "The agent",
+          "title": "Changed boxes to check",
+          "to_part": 6
+        },
+        {
+          "id": "marked",
+          "type": "end",
+          "lane": "You",
+          "title": "Keeps the marked diagram"
         }
       ]
     },
@@ -119,7 +289,7 @@
           "type": "end",
           "lane": "The agent",
           "title": "Parts found",
-          "to_part": 3
+          "to_part": 5
         }
       ]
     },
@@ -181,7 +351,7 @@
           "type": "end",
           "lane": "The agent",
           "title": "Parts agreed",
-          "to_part": 4
+          "to_part": 6
         }
       ]
     },
@@ -212,7 +382,7 @@
           "type": "step",
           "lane": "The agent",
           "title": "Writes the date and version",
-          "detail": "of the code it was read from",
+          "detail": "of the code, and of the skill that drew it",
           "result": "A dated diagram"
         },
         {
@@ -276,7 +446,7 @@
           "type": "end",
           "lane": "The agent",
           "title": "Ready",
-          "to_part": 5
+          "to_part": 7
         }
       ]
     },

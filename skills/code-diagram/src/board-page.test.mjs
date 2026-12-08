@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { checkBoardTags } from './board-tag-test-helper.mjs';
 import { pathToFileURL } from 'node:url';
 import { chromiumPage } from './chromium-test-helper.mjs';
 import { readDiagram } from './read-diagram.mjs';
@@ -289,5 +290,19 @@ test('the composed board opens its proof and filters across every band on deskto
       assert.ok(!view.states[2].lit.includes(ref), ref + ' outside Brush');
     }
     assert.deepEqual(view.states.at(-1).lit.sort(), ['backend.1', 'backend.1.no']);
+  }
+});
+
+test('comparison tags clear their own words and neighbouring rows on the composed End to end board', {
+  skip: !process.env.BROWSER_BIN && 'Set BROWSER_BIN for browser checks.',
+}, async t => {
+  const { folder, draw, browser } = await fixture(t, {});
+  await browser.send('Emulation.setScriptExecutionDisabled', {value:true});
+  for (const look of diagramLooks('board.html')) {
+    const html = await draw([],look);
+    for (const band of ['screen','written','side','data','numbers']) {
+      assert.ok(html.includes('data-band="' + band + '"'), 'fixture exercises ' + band);
+    }
+    await checkBoardTags(browser, folder, html, look, ['.composed-board']);
   }
 });

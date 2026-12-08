@@ -1,5 +1,5 @@
 # DESIGN.md: code-diagram
-> v4 · Approved 2026-12-08
+> v6 · Approved 2026-12-09
 
 ## The feel
 A control room: quiet, near-black or plain daylight, with colour only where it means something. One look, called Control room, in two colours (Dark and Light) and two styles (Clean and By hand). No other look ships with the skill.
@@ -19,6 +19,8 @@ A control room: quiet, near-black or plain daylight, with colour only where it m
 One more colour carries meaning and is never decoration:
 - **Works:** Dark #55c26a · Light #1f7a34. A step that works, and the "Checked" mark.
 - Changed 2026-12-07: the Error colour was also for ATTENTION, and a Disagrees colour (Dark #f0913a · Light #a35709) marked where documents disagree with the code → both uses parked with those features (PRD v3). The values stay written here for the day they return.
+- **Changed:** Dark #f0913a · Light #a35709. A box whose lines are different from when the diagram was drawn, and a file that moved or is gone.
+  - Changed 2026-12-08: the parked Disagrees colour → the Changed colour, the same two values, because Mohammad approved an orange "changed" mark for version 0.2.0 and these values are already measured for contrast.
 
 ## Fonts
 | Use | Font | Size |
@@ -40,6 +42,10 @@ from the internet. Each diagram carries its fonts inside its own file. The real 
 - **Button:** the path buttons in the title bar. A round pill; the chosen one is filled with the Main color, the others are Quiet text. They work with no JavaScript.
 - **Card:** one thing in the project. A 1 px edge, the plain words on the big line, the file name under it in Quiet text, and a mark in its top right corner: "Checked" in the Works colour, or "File found only" in Quiet text. A card with no file is never drawn. On a board (a part page or End to end) a card shows its name and at most one quiet line, with a small dot in its lower corner: filled in the Works colour for "Checked", hollow in Quiet for "File found only". The file name and the words are in its click panel, and the board's key says what both dots mean.
   - Changed 2026-12-08: one card shape → a compact card with a dot on boards, because Mohammad approved every part page as a one-screen board.
+- **Changed mark:** a changed box has its edge in the Changed colour and the word CHANGED where its mark was; on a board, its dot is filled in the Changed colour and a small tag says "changed". Its click panel says CHANGED SINCE THE DRAWING and shows two lines above the real lines: "was" and "now". A box whose file is not there says FILE MOVED OR GONE in the same colour. The count strip counts the changed boxes and links to each one, and counts the new files on no page. The key says what the orange means.
+  - Changed 2026-12-08: no Changed mark → added for version 0.2.0, as in the sample he saw (`html-tries/try-15-what-changed/` in the idea folder).
+- **Guidance:** every mark carries one plain sentence in its click panel, in Text colour: what the mark means and what to ask the agent. A marked diagram has a "What to do now" box directly under the count strip: a Card with the same guidance in two or three lines, only the lines that apply. It uses the pieces and colours already here; nothing new is drawn, and no pen yet.
+  - Changed 2026-12-09: no guidance → added for version 0.2.0 (PRD M14), because the marks showed facts without saying what to do.
 - **Question:** a six-sided box with the question and the limit under it.
 - **Stop:** a pill with an Error edge, where a request ends early.
 - **Click panel:** opens under the title bar, never on top of it, when a card is clicked. It shows the mark, the name, the file, what the agent says the code does, and under that the real lines copied from the file by the tool, with their line numbers. A key's letters are always hidden.
@@ -53,7 +59,7 @@ from the internet. Each diagram carries its fonts inside its own file. The real 
 - Text contrast at least 4.5 : 1 (measured 2026-12-07 for every text colour and both meaning colours, in Dark and in Light, on the page and on cards). In Light the meaning colours are a little darker than in the first samples, his pick from a before-and-after picture, so small words pass.
 - Wherever a keyboard is used, all interactions support it and have a visible focus ring.
 - Motion stays off for people who turn it off. Nothing on the diagram moves.
-- Colour is never the only sign: "Checked" and "File found only" are always written as words in the click panel and in the key. On a board the sign on the card is the dot's shape, filled or hollow.
+- Colour is never the only sign: "Checked" and "File found only" are always written as words in the click panel and in the key. On a board the sign on the card is the dot's shape, filled or hollow. A changed box always carries the word "changed" or CHANGED beside its colour.
   - Changed 2026-12-08: always written as words on the card → as words in the panel and the key, and as the dot's shape on a board card, because a board card has no room for the words.
 - Card edges keep the quiet Lines colour on purpose, in Dark and in Light. It measures about 1.4 : 1 against the page in Dark and 1.3 : 1 in Light, under the 3 : 1 asked of controls, and stays that way: the quiet edge is the approved look, and a card is found by its words and its mark, not by its edge. The focus ring, arrows (also when faded) and the red stop edge do meet 3 : 1.
   - Changed 2026-12-07: no line about card edges → card edges stay quiet on purpose, because Mohammad decided so when a builder proposed brighter edges, and no later agent should change them.
@@ -70,6 +76,7 @@ from the internet. Each diagram carries its fonts inside its own file. The real 
   --color-lines: #2b2e31;
   --color-error: #e5412d;
   --color-works: #55c26a;
+  --color-changed: #f0913a;
   --font-heading: "Outfit", sans-serif;
   --font-text: "Outfit", sans-serif;
   --radius: 14px;
@@ -89,6 +96,7 @@ from the internet. Each diagram carries its fonts inside its own file. The real 
   --color-lines: #d3d6d8;
   --color-error: #c2321f;
   --color-works: #1f7a34;
+  --color-changed: #a35709;
 }
 :root.by-hand {
   --font-heading: "Patrick Hand", cursive;

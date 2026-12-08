@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { assertDrawingIntact } from './drawing-integrity.mjs';
 import { readDiagram } from './read-diagram.mjs';
 import { renderPage } from './render-page.mjs';
 
@@ -39,6 +40,18 @@ test('a sheet opens its column list, original link and sheet source; end marks h
   assert.match(html,/Link ends: pigment \(many\) and palette \(1\)\./u);
   assert.match(html,/>3 columns<\/span>/u);
   assert.match(html,/class="part-band board-frame"><h3>Sheets that stand alone/u);
+});
+
+test('an edit to the printed heading of the columns dialog is refused in both styles', async t => {
+  const read = await workspace(t);
+  const model = await read(db());
+  for (const style of ['clean', 'by-hand']) {
+    const html = await renderPage(model, undefined, [], { style });
+    assertDrawingIntact(html);
+    const edited = html.replace(/(<h3 id="columns-heading-\d+">)[^<]+/u, '$1Another sheet');
+    assert.notEqual(edited, html);
+    assert.throws(() => assertDrawingIntact(edited), { message: 'This diagram file was changed after it was drawn.' });
+  }
 });
 
 test('changing a projected cardinality invalidates its agreement and preserves the older link proof',async t=>{

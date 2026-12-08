@@ -1,0 +1,476 @@
+{
+  "project": {
+    "name": "The Code Diagram skill",
+    "client": "Mohammad",
+    "date": "2026-12-08",
+    "version": "0.1.2",
+    "summary": "A skill for an AI agent. For a project that is already built, the agent reads the code and draws how the project works inside: every part on its own page, with the last page showing everything end to end. Every card names its file, and says whether a fresh agent checked it. Later the agent can compare an old diagram with the code.",
+    "actors": [
+      {
+        "name": "You",
+        "role": "The owner of the project. Asks for the diagram and says yes."
+      },
+      {
+        "name": "The agent",
+        "role": "Reads the code, draws the diagram and corrects it."
+      },
+      {
+        "name": "Second agent",
+        "role": "A fresh copy of the agent. Checks the finished diagram against the code. It did not draw it."
+      }
+    ],
+    "assumptions": [
+      "The agent can read all of the project's code and its documents.",
+      "A deeper part and a correction after handover are drawn the same way as the first diagram.",
+      "The diagram never shows a key's own letters, only its name and where it lives.",
+      "The skill makes one HTML diagram in English, in four looks.",
+      "Every gap found was tried for real on 8 December 2026 with version 0.1.2, on throwaway copies of a test project."
+    ],
+    "open_questions": [
+      "The keys page is handed over only after a sale is signed. Who decides, and how is it left out?"
+    ],
+    "status": "How it works today",
+    "found_gaps": [
+      "Part 2, Says it is older: the agent learns that the code changed, but not which boxes. Nothing on the diagram shows where.",
+      "Part 2, Reads again: drawing again with the old list is refused until every changed box is checked again, so there is no diagram in between.",
+      "Part 2: when code is added above a drawn line, the line numbers move. The words are the same, yet the box loses its Checked mark.",
+      "Part 2: when a drawn file is renamed or removed, drawing stops. The other boxes are not drawn either.",
+      "Part 2: a file added after the drawing is on no page, and drawing again with the old list says nothing about it.",
+      "Part 2, Same as the code?: a diagram file edited by hand afterwards still gets the answer that it matches the code.",
+      "Part 2, Same as the code?: a diagram of another project gets the answer older, and a project with no saved versions cannot be compared at all.",
+      "Part 5, Writes the date and version: the diagram does not say which version of the skill drew it."
+    ]
+  },
+  "parts": [
+    {
+      "title": "Start and ask",
+      "summary": "A project with no code gets no diagram. Then the agent asks where to save the diagram, and whether there is an old one.",
+      "lanes": [
+        "You",
+        "The agent"
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "lane": "You",
+          "title": "Asks for a code diagram"
+        },
+        {
+          "id": "built",
+          "type": "decision",
+          "lane": "The agent",
+          "title": "Is it built?",
+          "branches": [
+            {
+              "label": "Yes",
+              "to": "ask"
+            },
+            {
+              "label": "No",
+              "to": "nocode"
+            }
+          ]
+        },
+        {
+          "id": "nocode",
+          "type": "stop",
+          "lane": "The agent",
+          "title": "No diagram",
+          "detail": "there is no code to read yet"
+        },
+        {
+          "id": "ask",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Asks where to save it",
+          "detail": "the only question",
+          "result": "Where the diagram is saved"
+        },
+        {
+          "id": "old",
+          "type": "decision",
+          "lane": "You",
+          "title": "Old diagram?",
+          "branches": [
+            {
+              "label": "No",
+              "to": "ready"
+            },
+            {
+              "label": "Yes",
+              "to": "hasold"
+            }
+          ]
+        },
+        {
+          "id": "hasold",
+          "type": "end",
+          "lane": "The agent",
+          "title": "Has an old diagram",
+          "to_part": 2
+        },
+        {
+          "id": "ready",
+          "type": "end",
+          "lane": "The agent",
+          "title": "Ready to read",
+          "to_part": 3
+        }
+      ]
+    },
+    {
+      "title": "Check an old diagram",
+      "summary": "The agent compares the old diagram with the code before it relies on it. Today the answer is one sentence.",
+      "lanes": [
+        "The agent"
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "lane": "The agent",
+          "title": "Has an old diagram"
+        },
+        {
+          "id": "cmp",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Compares it with the code",
+          "detail": "the saved code version only",
+          "result": "Same, older, or cannot tell"
+        },
+        {
+          "id": "same",
+          "type": "decision",
+          "lane": "The agent",
+          "title": "Same as the code?",
+          "branches": [
+            {
+              "label": "Yes",
+              "to": "keep"
+            },
+            {
+              "label": "No",
+              "to": "older"
+            },
+            {
+              "label": "Cannot tell",
+              "to": "why"
+            }
+          ]
+        },
+        {
+          "id": "older",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Says it is older",
+          "detail": "not which boxes",
+          "result": "One sentence",
+          "next": "again"
+        },
+        {
+          "id": "why",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Says why",
+          "detail": "no saved versions",
+          "result": "One sentence",
+          "next": "again"
+        },
+        {
+          "id": "again",
+          "type": "end",
+          "lane": "The agent",
+          "title": "Reads again",
+          "to_part": 3
+        },
+        {
+          "id": "keep",
+          "type": "end",
+          "lane": "The agent",
+          "title": "The diagram is still true"
+        }
+      ]
+    },
+    {
+      "title": "Read the code",
+      "summary": "The code is the only source. What the agent cannot find in the code, it does not draw.",
+      "lanes": [
+        "The agent"
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "lane": "The agent",
+          "title": "Ready to read"
+        },
+        {
+          "id": "read",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Reads the code",
+          "detail": "frontend, backend, API, database, keys",
+          "result": "The parts this project has"
+        },
+        {
+          "id": "tie",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Ties every card to a file",
+          "detail": "no file, no card",
+          "result": "Cards with their file names"
+        },
+        {
+          "id": "found",
+          "type": "end",
+          "lane": "The agent",
+          "title": "Parts found",
+          "to_part": 4
+        }
+      ]
+    },
+    {
+      "title": "Show what the project has",
+      "summary": "The agent draws only the first page and waits. You see every part it found, and every part the project does not have.",
+      "lanes": [
+        "You",
+        "The agent"
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "lane": "The agent",
+          "title": "Parts found"
+        },
+        {
+          "id": "first",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Draws the first page",
+          "detail": "What this project has",
+          "result": "One card for each part"
+        },
+        {
+          "id": "show",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Shows it to you",
+          "detail": "missing parts are faded cards"
+        },
+        {
+          "id": "right",
+          "type": "decision",
+          "lane": "You",
+          "title": "Parts right?",
+          "branches": [
+            {
+              "label": "Yes",
+              "to": "agreed"
+            },
+            {
+              "label": "No",
+              "to": "again"
+            }
+          ]
+        },
+        {
+          "id": "again",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Reads again",
+          "detail": "what you pointed at",
+          "next": "first"
+        },
+        {
+          "id": "agreed",
+          "type": "end",
+          "lane": "The agent",
+          "title": "Parts agreed",
+          "to_part": 5
+        }
+      ]
+    },
+    {
+      "title": "Draw and check",
+      "summary": "The agent draws every page. When the tool can start a fresh copy of the agent, that copy checks the diagram against the code before you see it.",
+      "lanes": [
+        "The agent",
+        "Second agent"
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "lane": "The agent",
+          "title": "Parts agreed"
+        },
+        {
+          "id": "draw",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Draws every page",
+          "detail": "a page for each part, End to end last",
+          "result": "The full diagram"
+        },
+        {
+          "id": "stamp",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Writes the date and version",
+          "detail": "of the code it was read from",
+          "result": "A dated diagram"
+        },
+        {
+          "id": "can",
+          "type": "decision",
+          "lane": "The agent",
+          "title": "Fresh copy?",
+          "branches": [
+            {
+              "label": "Yes",
+              "to": "check"
+            },
+            {
+              "label": "No",
+              "to": "only"
+            }
+          ]
+        },
+        {
+          "id": "check",
+          "type": "step",
+          "lane": "Second agent",
+          "title": "Checks it against the code",
+          "detail": "opens every file it names",
+          "result": "Cards marked Checked"
+        },
+        {
+          "id": "true",
+          "type": "decision",
+          "lane": "Second agent",
+          "title": "All true?",
+          "branches": [
+            {
+              "label": "Yes",
+              "to": "ready"
+            },
+            {
+              "label": "No",
+              "to": "fix"
+            }
+          ]
+        },
+        {
+          "id": "fix",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Corrects it",
+          "next": "check"
+        },
+        {
+          "id": "only",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Marks: file found only",
+          "detail": "nobody checked the meaning",
+          "result": "Cards marked File found only",
+          "next": "ready"
+        },
+        {
+          "id": "ready",
+          "type": "end",
+          "lane": "The agent",
+          "title": "Ready",
+          "to_part": 6
+        }
+      ]
+    },
+    {
+      "title": "Hand over",
+      "summary": "The agent looks at every page, hands it to you, and offers to open any part deeper.",
+      "lanes": [
+        "You",
+        "The agent"
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "lane": "The agent",
+          "title": "Ready"
+        },
+        {
+          "id": "look",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Looks at every page",
+          "result": "Pages checked"
+        },
+        {
+          "id": "hand",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Hands it to you",
+          "detail": "and says what nobody checked",
+          "result": "The diagram"
+        },
+        {
+          "id": "ok",
+          "type": "decision",
+          "lane": "You",
+          "title": "Right?",
+          "branches": [
+            {
+              "label": "Yes",
+              "to": "deeper"
+            },
+            {
+              "label": "No",
+              "to": "change"
+            }
+          ]
+        },
+        {
+          "id": "change",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Changes what you pointed at",
+          "next": "look"
+        },
+        {
+          "id": "deeper",
+          "type": "decision",
+          "lane": "You",
+          "title": "A part deeper?",
+          "branches": [
+            {
+              "label": "No",
+              "to": "done"
+            },
+            {
+              "label": "Yes",
+              "to": "open"
+            }
+          ]
+        },
+        {
+          "id": "open",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Opens that part",
+          "detail": "down to its functions",
+          "next": "look"
+        },
+        {
+          "id": "done",
+          "type": "end",
+          "lane": "You",
+          "title": "Has the diagram"
+        }
+      ]
+    }
+  ]
+}

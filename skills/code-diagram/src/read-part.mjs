@@ -1,6 +1,6 @@
-import { realpath, stat } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
 import { buildOverview, checkOverviewParts, overviewLabel } from './overview.mjs';
-import { readSource } from './project-source.mjs';
+import { directoryIdentity, readSource } from './project-source.mjs';
 import { Refusal } from './refusal.mjs';
 
 function isObject(value) {
@@ -11,7 +11,7 @@ function hasText(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function validPath(file) {
+export function validPath(file) {
   return hasText(file) && !/[:\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(file) &&
     file.split('/').every(part => part !== '' && part !== '.' && part !== '..');
 }
@@ -123,12 +123,8 @@ export async function readPart(projectDir, list, redactor, details) {
   let localIdentity;
   try {
     const resolved = await realpath(projectDir);
-    const info = await stat(resolved, { bigint: true });
-    if (info.isDirectory()) {
-      root = resolved;
-      // Stays in the reader; moving a project copy calls for a new check of masked evidence.
-      localIdentity = [resolved, String(info.dev), String(info.ino), String(info.birthtimeNs)];
-    }
+    localIdentity = await directoryIdentity(resolved);
+    if (localIdentity) root = resolved;
   } catch {
     // Report the same plain reason for an absent or unreadable project folder.
   }

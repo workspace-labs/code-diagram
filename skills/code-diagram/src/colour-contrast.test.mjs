@@ -21,6 +21,7 @@ function contrast(a, b) {
 }
 
 test('both approved palettes keep reading text and meaning colours legible', async () => {
+  const marks = await readFile(new URL('marked-drawing.css', import.meta.url), 'utf8');
   for (const [file, expected] of [
     ['diagram.css', '0e1011 141618 f1f2f2 9a9ea2 2b2e31 ffffff 0e1011 55c26a e5412d'],
     ['looks.css', 'eef0f0 ffffff 0e1011 5d6165 d3d6d8 0e1011 ffffff 1f7a34 c2321f'],
@@ -32,9 +33,15 @@ test('both approved palettes keep reading text and meaning colours legible', asy
       assert.equal(hex, expected.split(' ')[i], role);
       return [role, hex.match(/../gu).map(byte => parseInt(byte, 16))];
     }));
+    const light = file === 'looks.css';
+    const changed = marks.match(light ? /:root\.light\s*\{\s*--color-changed: #([a-f0-9]{6});/u
+      : /:root\s*\{\s*--color-changed: #([a-f0-9]{6});/u)?.[1];
+    assert.equal(changed, light ? 'a35709' : 'f0913a');
+    palette['color-changed'] = changed.match(/../gu).map(byte => parseInt(byte, 16));
     for (const [ink, paper] of [
       ['text','surface'], ['text','page'], ['quiet','surface'], ['quiet','page'],
       ['color-error','page'], ['color-works','page'], ['on-main','color-works'],
+      ['color-changed','page'], ['color-changed','surface'], ['on-main','color-changed'],
       ['on-main','quiet'], ['on-main','route'],
     ]) assert.ok(contrast(palette[ink], palette[paper]) >= 4.5, file + ' ' + ink + '/' + paper);
   }

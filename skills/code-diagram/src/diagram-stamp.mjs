@@ -1,9 +1,17 @@
+import { readFileSync } from 'node:fs';
+
+const instructions = readFileSync(new URL('../SKILL.md', import.meta.url), 'utf8');
+const frontmatter = instructions.split(/^---\r?$/mu)[1];
+const metadata = frontmatter?.match(/^metadata:\r?\n((?:[ \t]+[^\r\n]*(?:\r?\n|$))+)/mu)?.[1];
+export const skillVersion = metadata?.match(/^\s*version:[ \t]*["']?(\d+\.\d+\.\d+)["']?[ \t]*\r?$/mu)?.[1];
+if (!skillVersion) throw new Error('Cannot read the version in SKILL.md metadata.');
+
 const dayInWords = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
 });
 
 export function stampSentence({ date, commit, shortCommit, dirty, reason }) {
-  const drawn = 'Drawn ' + dayInWords.format(new Date(date + 'T00:00:00Z'));
+  const drawn = 'Drawn ' + dayInWords.format(new Date(date + 'T00:00:00Z')) + ' by code-diagram ' + skillVersion;
   if (commit) {
     const version = drawn + ' from code version ' + shortCommit;
     if (dirty === null) return version + '. Unsaved changes could not be checked.';

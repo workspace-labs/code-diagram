@@ -1,12 +1,14 @@
 import { preparePages, resolvePages } from './part-pages.mjs';
 import { functionExcerpt } from './deeper.mjs';
 import { createRedactor } from './redact-part.mjs';
+import { inventoryFingerprints } from './code-inventory.mjs';
 import { readPart } from './read-part.mjs';
 
 export async function readDiagram(folder, list) {
   const redactor = await createRedactor(folder, list);
   if (!list || !Object.hasOwn(list, 'pages')) {
-    return redactor.redactPart(await readPart(folder, list, redactor));
+    const model = redactor.redactPart(await readPart(folder, list, redactor));
+    return { ...model, maskRows: redactor.maskRows, pathFingerprints: await inventoryFingerprints(folder) };
   }
   const details = preparePages(list);
   for (const word of details.words) redactor.observe(word);
@@ -24,5 +26,5 @@ export async function readDiagram(folder, list) {
     const safe = redactor.redactProof(original, model.localIdentity);
     return details.functionProofs.has(index) ? functionExcerpt(safe, original) : safe;
   });
-  return { ...safe, pages: resolvePages(details.pages, proofs, redactor.hide, model.localIdentity) };
+  return { ...safe, maskRows: redactor.maskRows, pathFingerprints: await inventoryFingerprints(folder), pages: resolvePages(details.pages, proofs, redactor.hide, model.localIdentity) };
 }

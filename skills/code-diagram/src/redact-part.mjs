@@ -1,6 +1,7 @@
 import { bindHiddenEvidence } from './card-checks.mjs';
 import { collectExpressionLiterals, collectLookupDefaults } from './declared-key-values.mjs';
 import { authorizationSchemeLength, collectEnvironmentValues } from './environment-values.mjs';
+import { maskShape, privateSpellings } from './mask-shape.mjs';
 import { Refusal } from './refusal.mjs';
 
 const marker = '[hidden]';
@@ -251,7 +252,28 @@ export async function createRedactor(projectFolder, list) {
   }
   for (const field of fields) if (typeof field === 'string') learn(field, '');
 
-  function hideText(text, declarationRange) {
+  // The drawing records mask positions and broad size/character classes, never the values.
+  const maskRows = new Map();
+  let previousRules;
+  let relatedShapes;
+  function shapesForHiddenText(raw) {
+    const rules = matchingValues();
+    if (previousRules !== rules) {
+      previousRules = rules;
+      relatedShapes = new Map();
+      for (const [value, { prefix }] of rules) {
+        const spellings = privateSpellings(value.slice(prefix));
+        const shapes = Array.from(spellings, maskShape);
+        for (const spelling of spellings) {
+          if (!relatedShapes.has(spelling)) relatedShapes.set(spelling, new Map());
+          const group = relatedShapes.get(spelling);
+          for (const shape of shapes) group.set(JSON.stringify(shape), shape);
+        }
+      }
+    }
+    return relatedShapes.get(raw)?.values() ?? Array.from(privateSpellings(raw), maskShape);
+  }
+  function hideText(text, declarationRange, positions, portable, onRange) {
     // Union the spans before replacing. A shorter value can overlap a longer
     // one, and searching the replacement itself could expose a length or loop.
     const spans = declarationRange ? [declarationRange] : [];
@@ -265,10 +287,32 @@ export async function createRedactor(projectFolder, list) {
     spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
     let safe = '';
     let end = 0;
+    let start;
+    // Keep shapes for the individual hidden values as well as the merged
+    // spans. An overlapping shorter value can reappear on its own later.
+    if (portable) {
+      const risks = new Map();
+      for (const [from, to] of spans) {
+        const raw = text.slice(from, to);
+        for (const shape of shapesForHiddenText(raw)) risks.set(JSON.stringify(shape), shape);
+      }
+      portable.risks = [...risks.values()];
+    }
     for (const [from, to] of spans) {
-      if (from >= end) safe += text.slice(end, from) + marker;
+      if (from >= end) {
+        if (start !== undefined) {
+          if (portable) portable.spans.push(maskShape(text.slice(start, end)));
+          onRange?.(start, end);
+        }
+        start = from;
+        safe += text.slice(end, from);
+        positions?.push(safe.length);
+        safe += marker;
+      }
       end = Math.max(end, to);
     }
+    if (portable) portable.spans.push(maskShape(text.slice(start, end)));
+    onRange?.(start, end);
     return safe + text.slice(end);
   }
 
@@ -276,14 +320,21 @@ export async function createRedactor(projectFolder, list) {
     return hideText(text);
   }
 
-  function redactProof(original, localIdentity, hiddenWords = []) {
+  function redactProof(original, localIdentity, hiddenWords = [], onRange) {
     const { file, startLine, endLine, lines: source } = original;
     const env = environments.get(file);
     const lines = source.map((line, index) => {
-      if (!env) return hide(line);
       const row = startLine - 1 + index;
-      if (env.lines[row] !== line) throw new Refusal('1. An environment file changed during the drawing. Run the tool again.');
-      return hideText(line, env.valueRanges[row]);
+      if (env && env.lines[row] !== line) throw new Refusal('1. An environment file changed during the drawing. Run the tool again.');
+      const positions = [];
+      const portable = localIdentity ? { spans: [] } : undefined;
+      const safe = hideText(line, env?.valueRanges[row], positions, portable,
+        onRange && ((first, last) => onRange(row, first, last)));
+      if (positions.length) {
+        if (!maskRows.has(file)) maskRows.set(file, new Map());
+        maskRows.get(file).set(row + 1, { positions, ...portable });
+      }
+      return safe;
     });
     const safe = { file, startLine, endLine, lines, hiddenLines: lines.some((line, index) => line !== source[index]) };
     return bindHiddenEvidence(safe, original, localIdentity, hiddenWords);
@@ -316,7 +367,7 @@ export async function createRedactor(projectFolder, list) {
     return keyShapes.some(shape => file.search(shape) !== -1);
   }
 
-  return { observe, hide, unsafeDisplayPath, redactPart, redactProof };
+  return { observe, remember, hide, unsafeDisplayPath, redactPart, redactProof, maskRows };
 }
 
 function isWholeValue(text, start, end) {

@@ -10,7 +10,8 @@ import { endCatalog } from './end-model.mjs';
 import { renderBoard } from './board-drawing.mjs';
 import { boardDescription } from './board-model.mjs';
 import { renderEnd } from './end-drawing.mjs';
-import { renderDiagramStamp } from './diagram-stamp.mjs';
+import { sealDrawing } from './drawing-integrity.mjs';
+import { renderDiagramStamp, skillVersion } from './diagram-stamp.mjs';
 
 function text(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -88,7 +89,7 @@ function functionGroups(groups, drawFunction) {
   ).join('\n');
 }
 
-function scrollingSections(part, pages, overview, panels, checks, hand) {
+function scrollingSections(part, pages, overview, panels, checks, hand, record) {
   let cardIndex = part.cards.length;
   // Identity distinguishes two boxes even when their titles and evidence match.
   const originals = new Map();
@@ -101,8 +102,9 @@ function scrollingSections(part, pages, overview, panels, checks, hand) {
   const details = [];
   const returns = new Map();
   const copies = new Map();
-  function register(index, item, title, description, boardOnly = false) {
+  function register(index, item, title, description, page, boardOnly = false) {
     const number = index + 1;
+    record(number, page, item.proof);
     const check = checks.card(number, title, description || title, item.proof);
     originals.set(item, { ...item, title, description: description || item.proof.file, number, checked: check.checked, panelId: 'panel-' + number });
     details.push({ index, item, title, description: description || title, check, boardOnly });
@@ -111,23 +113,23 @@ function scrollingSections(part, pages, overview, panels, checks, hand) {
     ? 'The parts found in the code. Select a card with a file to see its lines.'
     : 'The parts checked in this project.';
   const sections = [[part.name, overviewSummary, overview]];
-  for (const [kind] of shapes) {
-    if (pages[kind]) registerPart(kind, pages[kind], (item, title, words) => register(cardIndex++, item, title, words));
+  for (const [kind, name] of shapes) {
+    if (pages[kind]) registerPart(kind, pages[kind], (item, title, words) => register(cardIndex++, item, title, words, name));
   }
   // End to end cards keep the numbers issued before any part was opened deeper.
   for (const card of board?.cards ?? []) {
-    register(cardIndex++, card, card.title, boardDescription(card), true);
+    register(cardIndex++, card, card.title, boardDescription(card), 'End to end', true);
     // End to end's optional quiet lines and tags are part of its own drawing.
     originals.get(card).description = boardDescription(card);
   }
   // Each part takes every fifth number after the last ordinary card, so
   // opening or closing one deeper page cannot shift another page's functions.
   const deeperDrawings = new Map();
-  for (const [offset, [kind]] of shapes.entries()) {
+  for (const [offset, [kind, name]] of shapes.entries()) {
     if (!pages.deeper?.[kind]) continue;
     let index = cardIndex + offset;
     deeperDrawings.set(kind, functionGroups(pages.deeper[kind], item => {
-      register(index, item, item.name, item.description);
+      register(index, item, item.name, item.description, name + ' · deeper');
       const { number, checked } = originals.get(item);
       index += shapes.length;
       return `<a class="shape-box" id="card-${number}" href="#panel-${number}"><span class="box-title">${text(item.name)}</span><span class="box-description">${text(item.description)}</span>${checkMark(checked)}</a>`;
@@ -139,7 +141,7 @@ function scrollingSections(part, pages, overview, panels, checks, hand) {
     const extra = options.extra ?? [];
     // Separate number space for new evidence: opening another part deeper or
     // editing a different board cannot renumber the reader's agreements.
-    extra.forEach((item, i) => register(100000 + offset * 100 + i, item, item.title, item.description));
+    extra.forEach((item, i) => register(100000 + offset * 100 + i, item, item.title, item.description, name));
     const context = boardContext(originals, returns, hand, copies, html => panels.push(html));
     const draw = kind === 'frontend' || kind === 'database' ? renderGraphBoard : renderLaneBoard;
     sections.push([name, summary, draw(kind, pages[kind], options, context)]);
@@ -171,7 +173,7 @@ function scrollingSections(part, pages, overview, panels, checks, hand) {
   }).join('\n');
 }
 
-export async function renderPage({ project, part, pages }, version, agreed = [], look = {}) {
+export async function renderPage({ project, part, pages, maskRows, pathFingerprints }, version, agreed = [], look = {}) {
   const hand = look.style === 'by-hand';
   const classes = [look.colour === 'light' && 'light', hand && 'by-hand'].filter(Boolean).join(' ');
   const checks = makeCardChecks(agreed);
@@ -198,10 +200,34 @@ export async function renderPage({ project, part, pages }, version, agreed = [],
   } else {
     cards = partFlow(firstCards);
   }
+  // The panel already holds its title, fingerprint and redacted source. Save only
+  // what a later comparison cannot recover from those visible lines.
+  const pageBoxes = new Map();
+  const tails = {};
+  const usedMasks = new Map();
+  function record(number, page, proof) {
+    if (!pageBoxes.has(page)) pageBoxes.set(page, []);
+    pageBoxes.get(page).push(number);
+    if (proof.comparisonTail) tails[number] = proof.comparisonTail;
+    const masks = maskRows?.get(proof.file);
+    if (masks) {
+      const count = proof.lines.length + (proof.comparisonTail?.length ?? 0);
+      for (let n = proof.startLine; n < proof.startLine + count; n++) {
+        if (!masks.has(n)) continue;
+        if (!usedMasks.has(proof.file)) usedMasks.set(proof.file, new Map());
+        usedMasks.get(proof.file).set(n, masks.get(n));
+      }
+    }
+  }
+  firstCards.forEach((card, index) => {
+    if (card.status !== 'missing') record(index + 1, part.name, card);
+  });
   const panels = firstCards.flatMap((card, index) => card.status === 'missing' ? [] : [panel(card, index)]);
-  const content = pages ? scrollingSections(part, pages, cards, panels, checks, hand) : `<h2>${text(part.name)}</h2>
+  const content = pages ? scrollingSections(part, pages, cards, panels, checks, hand, record) : `<h2>${text(part.name)}</h2>
     ${hint ? `<p class="hint">${hint}</p>` : ''}
     ${cards}`;
+  const comparison = { skillVersion, pathFingerprints, pages: [...pageBoxes], keys: (pages?.keys ?? []).map(row => row.key.title), tails,
+    masks: Array.from(usedMasks, ([file, rows]) => [file, [...rows]]) };
   const styles = ['scrolling.css', 'page-shapes.css'];
   if (pages?.frontend) styles.push('frontend.css');
   if (pages?.backend) styles.push('backend.css');
@@ -218,7 +244,7 @@ export async function renderPage({ project, part, pages }, version, agreed = [],
   if (pages?.frontend || pages?.database) boardStyles.push('graph-boards.css');
   const boardCss = (await Promise.all(boardStyles.map(file =>
     readFile(new URL(file, import.meta.url), 'utf8')))).join('\n');
-  return `<!doctype html>
+  return sealDrawing(`<!doctype html>
 <html lang="en"${classes ? ` class="${classes}"` : ''}>
 <head>
   <meta charset="utf-8">
@@ -239,8 +265,9 @@ export async function renderPage({ project, part, pages }, version, agreed = [],
     ${checkStrip(checks.finish())}${content}
   </main>
   ${panels.join('\n')}
+  <template id="source-comparison">${text(JSON.stringify(comparison))}</template>
   <template id="${hand ? 'patrick-hand' : 'outfit'}-license"><pre>${text(license)}</pre></template>
 </body>
 </html>
-`;
+`);
 }

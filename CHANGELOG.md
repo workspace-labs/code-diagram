@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 — 2026-12-09
+
+- Check a saved diagram against the code. Changed boxes show the earlier and current lines. A box keeps its mark if its lines only moved. The diagram also names missing files and counts new files that appear on no page.
+- Open a mark or read **What to do now** to see what happened and what to ask your agent. You decide whether a fresh agent reads the changed boxes again. The boxes it agrees with return to **CHECKED**.
+- Diagrams from earlier versions still open. Draw one again once with this version before asking it to name changed boxes.
+
 ## 0.1.2 — 2026-12-08
 
 - The PDF book is no longer planned: code-diagram stays HTML only, because the diagram is read by pressing its cards. Only the PRD changed. The tool and its drawings are unchanged.

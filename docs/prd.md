@@ -1,9 +1,10 @@
 # PRD: code-diagram
-> v5 · Approved 2026-12-08
+> v7 · Approved 2026-12-09
 
 ## What it is
 code-diagram is a public skill for AI agents. For a project that is already built, the agent reads the code and draws how the project works inside, as one scrolling HTML page: every part of the project on its own page, and the last page showing everything end to end. It also marks where the documents disagree with the code, and where something was built wrong, with the evidence and how to fix it.
 - Changed 2026-12-07: it also marks where the documents disagree with the code and where something was built wrong → it only shows how the project works, read from the code. Finding problems is parked, maybe as its own skill, because a diagram and a checker are different promises, and a checker needs many tests on real projects.
+- Changed 2026-12-08: it only shows how the project works → it also shows what changed in the code since the diagram was drawn (version 0.2.0). Orange means a line is different from when it was drawn. It never says the code is wrong.
 
 ## The picture
 - **Product**: code-diagram
@@ -13,11 +14,16 @@ code-diagram is a public skill for AI agents. For a project that is already buil
   - M4: Scrolls every part
   - M6: Parked: reads what is wrong
   - M8: Asks for a part deeper
+  - M9: Sees what changed
+  - M11: Sees new files counted
+  - M13: Decides on a second check
+  - M14: Is told what each mark means
 - **A buyer or developer**: in a browser
   - M2: Finds the file behind a card
   - M4: Scrolls every part
   - M5: Parked: documents disagree
   - M7: Trusts a checked diagram
+  - M12: Is told when not to trust it
 
 ## Why
 Today a project has its workflow, which shows how the work runs, but nothing shows how the app works inside the code. The only way to explain a project is by talking. A year later, when something looks wrong, the owner has nothing to point at and nothing to show the agent. A buyer's IT people ask "how does the backend work?" and there is no page that answers. And when an agent builds something the wrong way, such as a key inside the frontend or no backend at all, an owner who never studied software cannot see it.
@@ -30,6 +36,8 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 ## How it works today
 1. The owner asks the agent how the project works, and the agent answers in words in the chat.
 2. The owner cannot check the answer, cannot keep it, and cannot point at a part of it later.
+- Changed 2026-12-08: for version 0.2.0, today is the skill at 0.1.2, drawn in `docs/workflow/` (the pair named "before 2026-12-08"). It draws the diagram, and it can say that an old diagram is older than the code. Eight gaps were confirmed by trying each one on a throwaway copy on 2026-12-08: it does not say which boxes changed; there is no diagram until every changed box is checked again; lines that only moved lose their Checked mark; a renamed or removed file stops the whole drawing; a new file is on no page and nothing says so; a diagram edited by hand still passes the check; a diagram of another project is called older, and a project with no saved versions cannot be compared; the diagram does not name the skill version that drew it. Mohammad chose to fix all eight in 0.2.0.
+- Health check before the change: his read-only project checker read 48 code files and reported one finding, the README's hero picture is larger than 1 MB (`media/code-diagram-hero.png`). He chose to leave it. A health check reads the code and can miss problems, even when it reports no findings.
 
 ## How it will work
 1. The owner asks for a code diagram. The agent checks the project is built, then asks how the diagram should be made.
@@ -39,19 +47,23 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
    - Changed 2026-12-07: a second agent checks → a fresh copy of the agent checks when the owner's tool can start one; one agent is enough, see M7.
 5. The agent hands the diagram to the owner and says what nobody checked.
 6. The owner scrolls it, clicks any card, and can ask for any part deeper.
+- Changed 2026-12-08: added for version 0.2.0, drawn in `docs/workflow/` ("After the change"):
+7. Later, when the owner has an old diagram, the agent compares every box with the lines it was drawn from. A diagram of another project, or one edited by hand, is not relied on, and the agent says why.
+8. When something changed, the changed boxes turn orange with the line as it was and as it is now. The rest is still drawn. Lines that only moved keep their mark, a lost file says so, and new files are counted.
+9. The owner decides whether the changed boxes are checked again by a fresh agent.
 
 ## Who decides
 - **Owner**: Mohammad, alone.
 
 ## What it must do
 - Changed 2026-12-07: in every Check below, and under How we know it worked, "the clinic" and "the made-up clinic" → a throwaway copy of SmartRoute, Mohammad's own test project, with made-up keys. No example project is built for the skill and none ships with it, because he did not ask for a website and does not want one: the skill shows only a code diagram.
-- **M1.** The owner can ask for a code diagram; the agent refuses a project with no code, and asks its questions before reading anything.
+- **M1.** The owner can ask for a code diagram; the agent refuses a project with no code, and asks its questions before reading anything. (works today)
   - Check: ask for a code diagram in an empty folder; the agent says there is no code to read and draws nothing. Ask again in the made-up clinic project; it asks its questions first.
-- **M2.** Every card on the diagram is tied to a real file in the project. What the agent cannot find in the code, it does not draw.
+- **M2.** Every card on the diagram is tied to a real file in the project. What the agent cannot find in the code, it does not draw. (works today)
   - Check: pick any five cards on the clinic's diagram and open the file each one names; every file exists and does what the card says.
-- **M3.** The owner can see the first page, "What this project has", before anything else is drawn: one card for each part found, a faded card for a part the project does not have, and the agent waits for the owner's yes.
+- **M3.** The owner can see the first page, "What this project has", before anything else is drawn: one card for each part found, a faded card for a part the project does not have, and the agent waits for the owner's yes. (works today)
   - Check: run it on the clinic; only the first page is shown, it lists the parts the clinic really has and fades the ones it does not, and nothing more is drawn until the owner says yes.
-- **M4.** The owner can scroll one HTML file where every part of the project has its own page (Frontend, Backend, API, Database, Keys and secrets), with End to end as the last page, and click any card to read about it in a panel.
+- **M4.** The owner can scroll one HTML file where every part of the project has its own page (Frontend, Backend, API, Database, Keys and secrets), with End to end as the last page, and click any card to read about it in a panel. (works today)
   - Check: open the clinic's diagram; scroll from the first page to End to end without pressing any page button, and click three cards; each opens its panel under the title bar.
 - **M5.** The owner can see where the project's documents disagree with the code, as an orange mark that says both sides.
   - Check: in a copy of the clinic, change one number in a document so it no longer matches the code; the diagram shows an orange mark on that card naming both numbers.
@@ -59,11 +71,26 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 - **M6.** The owner can see what was built wrong. The first version looks for four things: a key or password in the frontend or in git, a door with no check, a frontend that talks straight to the database or an outside service, and a rule checked only on the screen. Each one gets a red line and the word ATTENTION on its place, a panel with what is wrong, the evidence, what it should be and what to do, and a place on the second page, which collects every wrong thing with how to fix it. No evidence, no ATTENTION.
   - Check: in a copy of the clinic, put a made-up key in the frontend; the diagram shows ATTENTION on it with the file and the line, the second page lists it with the steps to fix it, and the key's own letters are hidden. Run it on the clean clinic; there is no red and no second page.
   - Changed 2026-12-07: must do → parked, under Later and maybe as its own skill, because finding what was built wrong needs many tests on real projects, and a missed or false ATTENTION would cost the diagram its trust.
-- **M7.** A second agent, which did not draw the diagram, checks it against the code before the owner sees it, and the first agent corrects what is not true.
+- **M7.** A second agent, which did not draw the diagram, checks it against the code before the owner sees it, and the first agent corrects what is not true. (works today)
   - Check: put one wrong file name into a drawn diagram by hand; the second agent reports that card, and the corrected diagram names the right file.
   - Changed 2026-12-07: a second agent always checks → one agent is enough to get a diagram; a fresh copy of the agent checks whenever the owner's tool can start one. Every card is marked "Checked" or "File found only", each panel shows the real lines from the file, the first page gives the count of checked cards, and the agent says in the chat whether a fresh agent checked, because people trust what an AI agent draws and the diagram must never look more certain than it is.
-- **M8.** The diagram carries the date and the version of the code it was read from, and the owner can ask for any part to be opened deeper.
+- **M8.** The diagram carries the date and the version of the code it was read from, and the owner can ask for any part to be opened deeper. (changes)
   - Check: the clinic's diagram shows the date and the code version at the top. Ask for the Database part deeper; that part is drawn again down to its functions.
+  - Changed 2026-12-08: the date and the version of the code → the date, the version of the code and the version of the skill that drew it, because a diagram drawn by an older skill could not be told apart.
+  - Check: the diagram's date line names the code version and "code-diagram 0.2.0". Check a diagram drawn by 0.1.2 with the new skill: it says an older code-diagram drew this file. Opening a part deeper works as before.
+- **M9.** The owner can see which boxes changed since the diagram was drawn. Each changed box turns orange with the word CHANGED, and its panel shows the line as it was and as it is now. Every other box is still drawn and keeps its mark. No saved code version is needed.
+  - Check: on a throwaway copy, change one line that a box reads, save no version, and check the old diagram: the agent names the boxes that read that line, a diagram is drawn, only those boxes are orange, one panel shows the old line and the new line, and the strip counts them. Do the same in a copy with no saved versions at all: the same orange boxes.
+- **M10.** Lines that only moved are not called changed, and a lost file does not stop the drawing.
+  - Check: add three lines above a drawn line: its box keeps Checked and its panel shows the new line numbers. Rename a file that boxes read: those boxes say FILE MOVED OR GONE, and every other box is drawn with its mark.
+- **M11.** The owner can see how many of the project's files are new since the drawing and on no page.
+  - Check: add one new screen file to the copy and check the old diagram: the top strip says 1 file is new since the drawing and on no page, and names it.
+- **M12.** The agent does not rely on a diagram that was edited by hand after it was drawn, or on a diagram of another project, and says which it is.
+  - Check: rewrite one box's title by hand inside the diagram file: the check says the file was changed after it was drawn and names that box. Check the diagram against a different project's folder: it says this is a diagram of another project. Neither answer is "older than the code".
+- **M13.** After the changed boxes are shown, the owner decides whether they are checked again.
+  - Check: after M9's check the agent asks "Do you want the changed boxes checked again?" and does nothing until the answer. On yes, a fresh agent reads only the changed boxes, and the ones it agrees with return to Checked. On no, the marked diagram stays as it is.
+- **M14.** Every mark comes with guidance in plain words: what it means and what to ask the agent. A marked diagram opens with a small "What to do now" box that says the same in two or three lines.
+  - Check: open a marked diagram without knowing anything about code. The top box says what happened and what to ask. Press a changed box: "The code behind this box is different from when the diagram was drawn, so its words may no longer be true. Ask your agent: check the changed boxes again." A moved box says nothing needs doing. A box whose file is gone says not to rely on it and to ask for the diagram to be drawn again. The new-file line says the file is on no page and what to ask if it matters. No sentence says the code is wrong.
+  - Added 2026-12-09: Mohammad looked at the marks as a beginner and found that they show facts but do not guide. His words: the teacher's mark is a helper, not only for a beginner but also for a software engineer.
 
 ## What it will NOT do
 - It never changes the project's code. It shows what is wrong and how to fix it; fixing is a separate job.
@@ -72,6 +99,7 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 - It does not draw a project that is not built. No code, no diagram.
 - It never shows a secret: only a key's name and where it lives, never its letters.
 - It never draws a guess.
+- It never says a changed line is wrong. Orange means different from when it was drawn, nothing more.
 - It never sends the project's code anywhere. It reads on the owner's computer and makes a file on the owner's computer.
 
 ## Later
@@ -79,9 +107,12 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
   - Changed 2026-12-08: for the HTML and the book → for the HTML only.
 - Dropped 2026-12-08: the book (a PDF in A4 and A5). The diagram is read by pressing its cards, and a PDF cannot be pressed, so code-diagram stays HTML only.
 - The other pages: sign-in and who can open what, outside services, background jobs, files and storage, and how the project gets to the user.
+  - Changed 2026-12-08: his order after 0.2.0: first the Sign-in page (with Keycloak and LDAP boxes when the code has them) and a Docker page; last, the teacher's pen (a circle on the box, a number, a plain note in the margin).
+  - Changed 2026-12-09: the teacher's pen last → the teacher's pen is the next version after 0.2.0 (the circle, the number, the note in the margin, and a last page that gathers them, starting with the changes), then the Sign-in and Docker pages, then ATTENTION and "Worth a look", because the pen is the guide and 0.2.0 carries only its words (M14).
 - More built-wrong things to look for, added one at a time.
   - Changed 2026-12-07: parked together with M6.
 - Parked 2026-12-07: finding what was built wrong (the ATTENTION mark, its panel with the evidence and the steps, and the four things to look for). Its design is approved and saved. It may become its own skill, and must first be checked against the skills that already look for problems.
+  - Changed 2026-12-08: may become its own skill → planned inside this skill, in a later version together with the teacher's pen, his decision. Still parked for 0.2.0. Two strengths of mark are agreed: ATTENTION for a real risk and "Worth a look" for a choice that works but makes people think. It still needs tests on real projects and the check against his other skills first.
 - Parked 2026-12-07: the orange mark where the documents disagree with the code.
 
 ## Assumptions and risks
@@ -92,10 +123,14 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 - **Risk:** the agent misreads the code and draws something untrue. The second agent's check (M7) and the file behind every card (M2) are the guard.
 - **Risk:** a very large project may be too big to read in one go.
 - **Risk:** people may mistake the diagram for a security check.
+- **Risk:** people may read orange as "wrong". The key and the panel say it means changed since the drawing.
+- **Risk:** the check catches a careless edit of the diagram file, not a careful forgery: someone who also rewrites the hidden fingerprints is not caught.
+- **Risk:** the README's hero picture is larger than 1 MB (health check, 2026-12-08). Left as it is, his choice: it is not part of the installed skill.
 - TBD: what the skill does when no second agent is available. Decided when the TRD is written.
   - Changed 2026-12-07: TBD → it still draws, marks every card "File found only", and says on the first page and in the chat that nobody checked the meaning, because one agent must be enough to get a diagram.
 - TBD: when the code changes later, whether the whole diagram is drawn again or only the changed part. Decided when the TRD is written.
   - Changed 2026-12-07: TBD → the whole diagram is drawn again in the first version; only the changed part comes later, because the first version must stay simple.
+  - Changed 2026-12-08: the whole diagram is drawn again → the old diagram is compared box by box and the changed boxes are marked (M9 to M13). Reading everything again stays possible when the owner asks.
 - TBD: whether the skill carries its own drawing tool, or the agent writes the pages each time. Decided when the TRD is written.
   - Changed 2026-12-07: TBD → the skill carries its own drawing tool, because every diagram must look the same and a tool can refuse a card with no file.
 
@@ -107,6 +142,7 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 - **A clean project stays clean**: no wrong things means no red and no second page.
   - Changed 2026-12-07: this check → removed, parked with M6.
 - **You point, the agent finds**: the owner points at one card and says "something is wrong here", and the agent opens the right file the first time.
+- **It shows what changed**: after one line of the code is changed, the old diagram names the boxes that read it, marks them orange, and still draws everything else.
 - **It opens on a phone**: the HTML opens and scrolls on an iPhone, and the cards open their panels, with no JavaScript.
 
 ## Dates and budget

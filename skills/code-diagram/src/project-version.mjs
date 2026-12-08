@@ -44,10 +44,14 @@ function gitReader(program, root) {
   };
 }
 
-export async function readProjectVersion(projectRoot) {
+export function today() {
   const now = new Date();
-  const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'),
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'),
     String(now.getDate()).padStart(2, '0')].join('-');
+}
+
+export async function readProjectVersion(projectRoot) {
+  const date = today();
   let commit = null;
   let shortCommit = null;
   const missing = reason => ({ date, commit, shortCommit, dirty: null, reason });

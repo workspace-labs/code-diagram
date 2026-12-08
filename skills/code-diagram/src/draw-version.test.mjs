@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { skillVersion } from './diagram-stamp.mjs';
 
 const cli = fileURLToPath(new URL('./draw.mjs', import.meta.url));
 const card = { title: 'Label', description: 'Read the label.', file: 'label.txt', startLine: 1, endLine: 1 };
 const list = { project: 'Labels', part: { name: 'Words', cards: [card] } };
 const hasGit = spawnSync('git', ['--version']).status === 0;
 const needsGit = { skip: hasGit ? false : 'Creating a local commit needs Git.' };
-const unconfirmed = 'This diagram cannot be confirmed because the project had unsaved changes when it was drawn and also has unsaved changes now.';
+const matching = 'This diagram still matches the code.';
 
 async function fixture(t, withHistory = true) {
   const root = await mkdtemp(path.join(tmpdir(), 'draw-version-'));
@@ -47,9 +48,7 @@ async function fixture(t, withHistory = true) {
   function check(file, overrides) {
     const result = run(['--check', project, file], overrides);
     assert.equal(result.status, 0, result.stderr);
-    const message = result.stdout.trim();
-    assert.match(message, /^[^\n]+\.$/);
-    return message;
+    return result.stdout.trim();
   }
   return { root, project, listFile, source, git, draw, run, check };
 }
@@ -69,15 +68,15 @@ function checkStamp(html, expected) {
     const endings = {
       false: '.', true: ', plus changes not yet saved.', unknown: '. Unsaved changes could not be checked.'
     };
-    assert.equal(visible, `Drawn ${words} from code version ${expected['short-commit']}${endings[expected.dirty]}`);
+    assert.equal(visible, `Drawn ${words} by code-diagram ${skillVersion} from code version ${expected['short-commit']}${endings[expected.dirty]}`);
   } else {
-    assert.ok(visible.startsWith(`Drawn ${words}.`));
+    assert.ok(visible.startsWith(`Drawn ${words} by code-diagram ${skillVersion}.`));
     assert.doesNotMatch(visible, /from code version/);
   }
   return visible;
 }
 
-test('the actual commit and dirty state drive the stamp and both directions of comparison', needsGit, async t => {
+test('the stamp records the commit and dirty state while comparison reads the drawn lines', needsGit, async t => {
   const { root, project, source, listFile, git, draw, check } = await fixture(t);
   const commit = git('rev-parse', 'HEAD');
   const short = git('rev-parse', '--short', 'HEAD');
@@ -99,25 +98,25 @@ test('the actual commit and dirty state drive the stamp and both directions of c
 
   const looseFile = path.join(project, 'another-label.txt');
   await writeFile(looseFile, 'second label\n');
-  assert.match(check(clean.file), /older than the code/);
+  assert.equal(check(clean.file), matching);
   const untracked = await draw('untracked.html');
   checkStamp(untracked.html, dirty);
-  assert.equal(check(untracked.file), unconfirmed);
+  assert.equal(check(untracked.file), matching);
   await unlink(looseFile);
-  assert.match(check(untracked.file), /older than the code/);
+  assert.equal(check(untracked.file), matching);
 
   await writeFile(source, 'edited label\n');
   checkStamp((await draw('edited.html')).html, dirty);
   git('add', card.file);
   checkStamp((await draw('staged.html')).html, dirty);
   git('commit', '-q', '-m', 'Save an edit');
-  assert.match(check(clean.file), /older than the code/);
+  assert.match(check(clean.file), /label\.txt.*line 1/iu);
   checkStamp((await draw('second-save.html')).html, {
     commit: git('rev-parse', 'HEAD'), 'short-commit': git('rev-parse', '--short', 'HEAD'), dirty: 'false'
   });
 });
 
-test('unsaved changes on both sides cannot confirm either identical or different edits', needsGit, async t => {
+test('changes on both sides are compared even with identical Git status', needsGit, async t => {
   const { project, source, git, draw, check } = await fixture(t);
   await writeFile(source, 'first unsaved wording\n');
   const drawn = await draw('unsaved.html');
@@ -127,9 +126,8 @@ test('unsaved changes on both sides cannot confirm either identical or different
   await writeFile(source, 'different unsaved wording\n');
   await writeFile(path.join(project, 'new-label.txt'), 'an extra label\n');
   const differentEdits = check(drawn.file);
-  assert.deepEqual({ identicalEdits, differentEdits }, {
-    identicalEdits: unconfirmed, differentEdits: unconfirmed
-  });
+  assert.equal(identicalEdits, matching);
+  assert.match(differentEdits, /label\.txt.*line 1/iu);
 });
 
 test('a folder without Git produces a date and an explanation', async t => {
@@ -137,7 +135,7 @@ test('a folder without Git produces a date and an explanation', async t => {
   const plain = await draw('plain.html');
   if (hasGit) {
     assert.match(checkStamp(plain.html, { reason: 'no-git' }), /no saved code versions/);
-    assert.match(check(plain.file), /cannot be compared.*(?:Git|saved code version)/i);
+    assert.equal(check(plain.file), matching);
   } else {
     assert.match(checkStamp(plain.html, { reason: 'git-missing' }), /Git/i);
   }
@@ -147,19 +145,19 @@ test('a diagram drawn before version recording cannot be compared with a saved v
   const { root, check } = await fixture(t);
   const earlier = path.join(root, 'earlier.html');
   await writeFile(earlier, '<!doctype html><html><body><h1>Labels</h1></body></html>');
-  assert.match(check(earlier), /cannot be compared.*(?:record|before|version information)/i);
+  assert.match(check(earlier), /cannot|could not|can’t/iu);
 });
 
-test('a change hidden from Git status preserves the saved version and explains the uncertainty', needsGit, async t => {
+test('a change hidden from Git status is still found in the drawn lines', needsGit, async t => {
   const { source, git, draw, check } = await fixture(t);
   const clean = await draw('before.html');
   git('update-index', '--assume-unchanged', card.file);
   await writeFile(source, 'another label\n');
-  assert.match(check(clean.file), /cannot be compared.*changes/i);
+  assert.match(check(clean.file), /label\.txt.*line 1/iu);
   const hidden = await draw('hidden.html');
   checkStamp(hidden.html, { commit: git('rev-parse', 'HEAD'), 'short-commit': git('rev-parse', '--short', 'HEAD'),
     dirty: 'unknown' });
-  assert.match(check(hidden.file), /cannot be compared.*changes/i);
+  assert.equal(check(hidden.file), matching);
 });
 
 test('a required external filter can be unavailable while the saved commit remains readable', needsGit, async t => {
@@ -174,7 +172,7 @@ test('a required external filter can be unavailable while the saved commit remai
   const result = await draw('filtered.html');
   checkStamp(result.html, { commit: git('rev-parse', 'HEAD'), 'short-commit': git('rev-parse', '--short', 'HEAD'),
     dirty: 'unknown' });
-  assert.match(check(result.file), /cannot be compared.*changes/i);
+  assert.equal(check(result.file), matching);
 });
 
 test('an unavailable Git program allows drawing and is explained to the agent', needsGit, async t => {
@@ -185,7 +183,7 @@ test('an unavailable Git program allows drawing and is explained to the agent', 
   const result = await draw('missing-git.html', noGit);
   checkStamp(result.html, { reason: 'git-missing' });
   assert.match(result.message, /Git.*(?:missing|unavailable|not|found|installed)/i);
-  assert.match(check(result.file, noGit), /cannot be compared.*Git/i);
+  assert.equal(check(result.file, noGit), matching);
 });
 
 test('a list cannot supply its own code version', async t => {

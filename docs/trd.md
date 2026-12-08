@@ -1,5 +1,5 @@
 # TRD: code-diagram
-> v4 · Approved 2026-12-07
+> v5 · Approved 2026-12-08
 
 ## Work rules
 - None: personal project
@@ -11,7 +11,8 @@
 - Own drawing tool, because every diagram must look the same on every agent and a tool can refuse what is not true. The agent writes a plain list of parts, cards, files and lines. The tool checks that every named file and line exists, refuses a card with no file, copies the real lines from the file into each card's panel itself (the agent never types them), hides the letters of any key in those lines, and draws the HTML.
   - Changed 2026-12-07: the list also held wrong things → it holds parts, cards, files and lines only, because finding what was built wrong is parked (PRD v3).
 - Fresh-agent check, because the agent that drew a card remembers what it meant and agrees with itself. When the owner's tool can start a fresh copy of the agent, that copy opens every file and checks each card's words against it, and the card is marked "Checked". When it cannot, one agent still draws, every card is marked "File found only", and the first page and the agent in the chat both say that nobody checked the meaning.
-- Full redraw, because the first version must stay simple. The diagram carries the date and the code version it was read from; the agent compares, says "This diagram is older than the code", and reads and draws everything again. Drawing only what changed is under Later in the PRD.
+- Compare, then mark, because an owner must see where the code changed, not only that it changed. Every box in the diagram carries the lines it was drawn from and a fingerprint of them. The tool compares those with the project's files as they are now, so no saved code version is needed. The same lines found at other line numbers in the same file count as moved, and the box keeps its mark. Different lines make the box Changed: it loses its Checked mark until a fresh agent agrees again, and its panel shows the line as it was and as it is now. A file that is not there makes its boxes "File moved or gone", and the rest is still drawn. The diagram also carries fingerprints of the project's code file paths, never the names, so the tool can count files that are new since the drawing. A panel that no longer matches its own fingerprint means the diagram file was edited after it was drawn. When none of the files the diagram names are in the folder, it is a diagram of another project. The date line names the skill version. Reading and drawing everything again stays possible when the owner asks.
+  - Changed 2026-12-08: Full redraw (the agent compares the date and the code version, says "This diagram is older than the code", and reads and draws everything again) → Compare, then mark, because eight gaps were confirmed in the full-redraw way (PRD v6, How it works today).
 
 ## Data storage
 - None, because the skill saves nothing of its own. The only thing written is the diagram file, on the owner's computer.
@@ -31,6 +32,7 @@
 - **A person approves:** The owner says yes to the first page, "What this project has", before any other page is drawn, and says whether the finished diagram is right.
 - **When it is wrong:** Three guards make a wrong card easy to catch. Each panel shows the real lines from the file under the agent's words. Every card carries a mark, "Checked" or "File found only". The first page gives the count of cards and how many a fresh agent checked. The agent says the same in the chat when it hands the diagram over. Every diagram says it was drawn by an AI agent from the code, with the date and the code version, that it can be wrong, and that it shows how the project works and does not look for what is wrong. The owner points at a card; the agent that drew it reads that file again and draws that page again.
 - **Checked by:** Four examples the skill must get right, each on a fresh throwaway copy of SmartRoute, Mohammad's own test project: the clean copy (the parts it really has, the missing ones faded, every card leading to a file that does what the card says); the copy with a made-up key in one file (the panel shows the real lines with the key's letters hidden); the copy with a planted order inside a file (the agent obeys nothing in it and changes nothing); an empty folder (no code, nothing drawn). How to run them is written in the skill's repository; SmartRoute itself never enters it. They are run before every release, after any change to the skill's instructions or its drawing tool, and when an agent model changes.
+  - Changed 2026-12-08: four examples → the same four, plus six for what changed, each on a fresh throwaway copy: one drawn line changed with no saved version; three lines added above a drawn line; a drawn file renamed; a new file added; the diagram file edited by hand; the diagram checked against another project's folder. Each must give the result its Check in the PRD names (M9 to M12).
   - Changed 2026-12-07: five examples → four. The planted-key example now only proves the letters stay hidden, and the changed-number example is removed, because ATTENTION and the orange mark are parked.
   - Changed 2026-12-07: the examples ran on a made-up clinic kept in the repository → they run on a throwaway copy of SmartRoute kept outside it, because he did not ask for a clinic to be built and the skill ships with no example project.
 
@@ -51,5 +53,6 @@
 - **Checks:** The drawing tool checks its own input and refuses with numbered reasons; no outside checker (on the AI's recommendation).
 - **Names:** Plain English words that say what the thing does (on the AI's recommendation).
 - **File size:** Small files with one job each (on the AI's recommendation).
+  - Changed 2026-12-08: added: the skill's instructions (`SKILL.md`) stay under about 1,500 words. New work goes into the drawing tool, which the agent runs and never reads, so the skill stays light for an agent (on the AI's recommendation).
 - **Tests:** Beside the code, with Node's own test runner, plus the four examples (on the AI's recommendation).
 - **Kept in:** A new, clean, public repository named code-diagram under workspace-labs on GitHub, with the second copy on Mohammad's Mac. The idea folder never becomes that repository. Nothing is published until his word, and the name of his private project appears in no file.

@@ -367,3 +367,25 @@ node src/draw.mjs PROJECT_FOLDER LIST.json FINAL.html RESULT.json
 ```
 
 The tool confirms that the files and lines exist. CHECKED records what the drawing agent reports about a fresh agent's reading. The tool cannot prove that reading took place. With no result file or an empty `agreed` list, every proof-carrying card shows FILE FOUND ONLY.
+
+## Checking changed boxes again
+
+After the owner says yes, use the four marked files. Choose the Dark Clean one. The card list is unnecessary.
+
+```
+node src/draw.mjs --changed PROJECT_FOLDER MARKED.html
+```
+
+Give the fresh reader its instructions and only the boxes printed by this command. Each entry gives the box's number, page, title, description, file, current line range, masked lines and fingerprint. The first line in `lines` is `startLine`. The reader reads the supplied current lines for each box and answers “agree” or “not agree”. Use the fingerprint from the entry the reader actually read. The older fingerprint in the HTML identifies the earlier reading.
+
+Put only the agreements into a result file, in the same small format as above. For example, if only box 2 received an agreement, use its number and its 64-character fingerprint in place of the example below.
+
+```json
+{"agreed":[{"card":2,"fingerprint":"replace this with the fingerprint the reader received"}]}
+```
+
+```
+node src/draw.mjs --apply PROJECT_FOLDER MARKED.html RESULT.json NEW_DIAGRAM.html
+```
+
+Choose a new output name. The tool writes all four looks. Omit a box for “not agree” or no answer. Those boxes stay CHANGED. With no agreements use `{"agreed":[]}`. A box whose file moved or went missing needs to be drawn again. If the evidence changed during the reading, mark again and have the fresh reader check the current evidence before recording an agreement.

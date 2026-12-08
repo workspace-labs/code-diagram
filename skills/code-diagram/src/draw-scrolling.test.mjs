@@ -109,13 +109,14 @@ test('thirty doors, fifteen linked sheets of twenty-five columns, and thirty key
 // attribute in the body. Navigation, the date and embedded styles vary by look.
 function earlierHtmlHash(html) {
   const body = html.slice(html.indexOf('<body>'))
+    .replace(/  <template id="source-comparison">[^<]*<\/template>\n/u, '')
     .replace(/<nav class="look-links"[\s\S]*?<\/nav>/u, '')
     .replace(/<p class="hint file" id="diagram-stamp" [^<>]+>[^<>]+<\/p>/u, '')
     .replace(/<style>[\s\S]*?<\/style>/gu, '');
   return createHash('sha256').update(body.replaceAll('\r\n', '\n')).digest('hex');
 }
 
-test('both earlier list formats match the approved Dark Clean body apart from the date and look links', async t => {
+test('both earlier list formats match the approved Dark Clean body apart from the date, look links and comparison record', async t => {
   const card = { title: 'Frontend', description: 'Draw the palette.', ...proof };
   const cases = [
     [{ overview: overview(['Frontend']) }, 'a9f20f6194360893b91bcb6615e9d4c182d7692dffc3660c0aa81560727f0073'],

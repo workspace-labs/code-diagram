@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { checkBoardTags } from './board-tag-test-helper.mjs';
 import { pathToFileURL } from 'node:url';
 import { chromiumPage } from './chromium-test-helper.mjs';
 import { readDiagram } from './read-diagram.mjs';
@@ -181,3 +182,19 @@ test('five offline boards preserve every source and selection across four looks 
         kind+' '+(baseline?baseline.parts[i].length+' to ':'')+previous.get(kind).length).join(', '));
     } finally {await page.close();}
   });
+
+test('comparison tags clear words on every part board and inside a sheet', {
+  skip: !process.env.BROWSER_BIN && 'Set BROWSER_BIN for browser checks.',
+}, async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'part-board-tags-'));
+  t.after(() => rm(folder, {recursive:true,force:true}));
+  const output = await drawFixture(folder);
+  const browser = await chromiumPage(process.env.BROWSER_BIN, path.join(folder,'profile'));
+  try {
+    await browser.send('Emulation.setScriptExecutionDisabled', {value:true});
+    for (const look of diagramLooks('diagram.html')) {
+      const html = await readFile(path.join(output,look.filename),'utf8');
+      await checkBoardTags(browser,folder,html,look,[...kinds.map(kind => '#part-' + kind),'.gb-columns:target']);
+    }
+  } finally { await browser.close(); }
+});

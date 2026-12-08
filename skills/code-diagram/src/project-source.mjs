@@ -1,6 +1,12 @@
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
+// This local directory identity already binds agreements for hidden evidence.
+export async function directoryIdentity(root) {
+  const info = await stat(root, { bigint: true });
+  if (info.isDirectory()) return [root, String(info.dev), String(info.ino), String(info.birthtimeNs)];
+}
+
 export async function readSource(root, file) {
   try {
     const resolved = await realpath(path.join(root, file));

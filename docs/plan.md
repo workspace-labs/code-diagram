@@ -1,5 +1,5 @@
 # Plan: code-diagram
-> v4 · Approved 2026-12-08
+> v6 · Approved 2026-12-09
 
 ## How to read it
 Steps run in order. Status: not started · ⛔ waits for a TBD choice · ◐ built, waiting for your check · ✅ checked by you.
@@ -7,6 +7,8 @@ Steps run in order. Status: not started · ⛔ waits for a TBD choice · ◐ bui
 M5 and M6 are parked in the PRD, so no step builds them. The skill is built in a new, clean repository; the idea folder that holds these documents never becomes that repository.
 
 The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test project. No example project is built for the skill, and none ships with it. "The SmartRoute copy" below always means that throwaway copy, never the original folder.
+
+- Changed 2026-12-08: steps 13 to 19 added for version 0.2.0, "what changed" (PRD v6: M8 changes, M9 to M13 are new). Steps 1 to 12 keep their history. Steps 13 to 19 work on a fresh throwaway copy of SmartRoute, never the original folder, and nothing of SmartRoute enters the repository.
 
 ## Steps
 
@@ -95,3 +97,46 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
   - Changed 2026-12-07: the public page shows the clinic example and draws the clinic → it shows no example project and draws a project on that computer, because the clinic is removed.
 - **Built:** Mohammad said to make it public once it had been tested on his Windows computer and passed; it passed there on 2026-12-08 and he confirmed. The repository under workspace-labs is public with the README and the first release, 0.1.0. Before that, the skill was installed from the private repository on the Windows computer and drew a diagram of a project there.
 - **Status:** ✅ checked 2026-12-08
+
+### Step 13: A safe copy, and today's checks before any change
+- **Covers:** M1, M2, M3, M4, M7, M8
+- **How we know it works:** This step changes nothing in the skill. The released 0.1.2 stays as it is, and the work happens on a branch. On a fresh SmartRoute copy, with the untouched 0.1.2: the checks of M1, M2, M3, M4 and M7 are run and each real result is written down, the date line and "a part deeper" of M8 are tried, and the four examples of the TRD (clean copy, made-up key, planted order, empty folder) pass. Any check that already fails is told to Mohammad before the work starts.
+- **Built:** On a clean throwaway copy, the unchanged tool drew the overview, seven scrolling pages and a deeper Database page. Five files matched their cards and three panels opened in Chrome. The key was hidden, the planted order stayed text and the empty folder produced no diagram. Five earlier agreements already failed; omitting those five gave 295 of 300 Checked. Owner approval and a new fresh-agent reading were not tried.
+- **Status:** ✅ checked 2026-12-08
+
+### Step 14: One changed line turns orange, end to end
+- **Covers:** M9, TRD: Brain (Compare, then mark), DESIGN.md: Colors (Changed), DESIGN.md: Pieces (Changed mark)
+- **How we know it works:** On the copy, change one line that a box reads and save no version. Check the old diagram: the agent names the boxes that read that line, and a diagram is drawn. Only those boxes are orange with CHANGED; press one and its panel shows the line as it was and as it is now; every other box keeps its mark; the strip counts the changed boxes and links to them. Do the same in a copy with no saved versions: the same orange boxes. The orange is readable in all four files (Dark, Light, Clean, By hand), and the word is always beside the colour.
+- **Built:** The check names each box whose stored lines differ. From the four saved diagrams alone, the tool marks the changed boxes and shows their earlier and current lines with secrets hidden. The one-line trials with and without Git both marked five boxes, left 290 of 300 Checked and preserved the other 295 panels byte for byte in every look.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 15: Moved is not changed, and a lost file does not stop the drawing
+- **Covers:** M10
+- **How we know it works:** Add three lines above a drawn line: its box keeps Checked and its panel shows the new line numbers. Rename a file that boxes read: those boxes say FILE MOVED OR GONE, and every other box is drawn with its mark. Remove a file: the same.
+- **Built:** An intact passage keeps its agreement at its new line numbers. A missing file or shortened passage keeps its saved lines and has its own count. On the approved boards six intact passages moved three lines. Renaming their file marked six boxes, and the other 363 panels stayed byte-identical in each look.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 16: New files are counted
+- **Covers:** M11, Security: How it's protected (file names kept as fingerprints)
+- **How we know it works:** Add one new screen file to the copy and check the old diagram: the top strip says 1 file is new since the drawing and on no page, and names it. Search the old diagram file for the name of a project file that no box reads: it is not there.
+- **Built:** Drawings store fingerprints of source paths. A new source file appeared by name in the check and in all four looks. The original drawings held only the fingerprint of an undrawn source path. Unsafe names stayed hidden, and a long list showed how many more files there were.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 17: A diagram it cannot trust, and the skill version on the date line
+- **Covers:** M8, M12, Security: How it's protected (edited after it was drawn)
+- **How we know it works:** Rewrite one box's title by hand inside the diagram file: the check says the file was changed after it was drawn and names that box. Check the diagram against a different project's folder: it says this is a diagram of another project. Neither answer is "older than the code". The date line of a new diagram names the code version and "code-diagram 0.2.0", and a diagram drawn by 0.1.2 is said to come from an older code-diagram.
+- **Built:** A hand edit named the affected box. Checking against the tool’s own folder gave the other-project answer. Both refusals left the output folder empty. New drawings show the skill version from its metadata, currently 0.1.2.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 18: The owner decides, and the instructions stay light
+- **Covers:** M13, M14, TRD: AI part (A person approves), TRD: How the code is written (File size), Security: Secrets, DESIGN.md: Pieces (Guidance)
+- **How we know it works:** After step 14's check the agent asks "Do you want the changed boxes checked again?" and does nothing until the answer. On yes, a fresh agent reads only the changed boxes, and the ones it agrees with return to Checked. On no, the marked diagram stays. Change a line that holds a made-up key: the "was" line and the "now" line both show the key's letters hidden, and the letters are nowhere in the diagram file. `SKILL.md` is counted: under about 1,500 words. A marked diagram opens with a "What to do now" box, and every mark's panel carries one plain sentence saying what it means and what to ask the agent; someone who knows nothing about code can say what to do next after reading it.
+- **Built:** After the owner chooses a second check, a fresh agent receives only the changed boxes and their current evidence. The drawing tool applies its agreements to the four marked files. Each accepted box uses its current lines for later comparisons. Each mark and the count strip explain what to do next.
+  - Changed 2026-12-09: the guidance of M14 added to this step, because Mohammad found the marks show facts but do not guide.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 19: Everything again, then release 0.2.0
+- **Covers:** M1, M2, M3, M4, M7, M8, M9, M10, M11, M12, M13, TRD: AI part (Checked by), TRD: Where it lives (Release recovery), DESIGN.md: Must-have rules
+- **How we know it works:** On a fresh SmartRoute copy with the finished build: every check of step 13 is run again with the same results, and the checks of steps 14 to 18 pass in one go. The ten examples of the TRD pass (the four, and the six for what changed). A diagram drawn by 0.1.2 still opens, and an old card list still draws. The contrast of the Changed colour is measured in Dark and in Light. The version is 0.2.0 in `SKILL.md`, with a dated line in `CHANGELOG.md` and the README saying what is new. Going back to 0.1.2 is tried on a copy. The two workflow pairs are in `docs/workflow/`. Nothing is pushed and nothing is installed on his computers until Mohammad says so.
+- **Built:** The 0.2.0 candidate names its version on each new diagram. The README and changelog describe what changed. A disposable installation went back to 0.1.2 and diagrams from both versions reopened.
+- **Status:** ✅ checked 2026-12-09

@@ -7,6 +7,10 @@ const digest = value => createHash('sha256').update(JSON.stringify(value)).diges
 // keeps a shared diagram from being a public hash of a masked password.
 const privateRevisions = new WeakMap();
 
+export function maskedRowRevision(localIdentity, file, rawLine) {
+  if (localIdentity) return digest([localIdentity, file, rawLine]);
+}
+
 export function bindHiddenEvidence(safe, original, localFileIdentity, hiddenWords = []) {
   if (safe.hiddenLines || hiddenWords.length) {
     privateRevisions.set(safe, digest([localFileIdentity, original.lines, hiddenWords]));
@@ -39,7 +43,7 @@ export function resultEntries(result) {
   return result.agreed;
 }
 
-export function makeCardChecks(agreed = []) {
+export function agreementMap(agreed) {
   const reports = new Map();
   const problems = [];
   for (const [index, entry] of agreed.entries()) {
@@ -55,7 +59,12 @@ export function makeCardChecks(agreed = []) {
     }
   }
   refuse(problems);
+  return reports;
+}
 
+export function makeCardChecks(agreed = []) {
+  const reports = agreementMap(agreed);
+  const problems = [];
   let total = 0;
   let checked = 0;
   function card(number, title, description, proof) {
