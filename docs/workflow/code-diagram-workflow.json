@@ -2,9 +2,9 @@
   "project": {
     "name": "The Code Diagram skill",
     "client": "Mohammad",
-    "date": "2026-12-08",
-    "version": "0.2.0",
-    "summary": "A skill for an AI agent. For a project that is already built, the agent reads the code and draws how the project works inside: every part on its own page, with the last page showing everything end to end. Every card names its file, and says whether a fresh agent checked it. Later the agent compares an old diagram with the code and marks what changed.",
+    "date": "2026-12-09",
+    "version": "0.3.0",
+    "summary": "A skill for an AI agent. For a project that is already built, the agent reads the code and draws how the project works inside: every part on its own page, with the last page showing everything end to end. Every card names its file, and says whether a fresh agent checked it. Later the agent compares an old diagram with the code and marks what changed with a pen: a circle, a number, a short note and a line to each changed box.",
     "actors": [
       {
         "name": "You",
@@ -25,7 +25,9 @@
       "The diagram never shows a key's own letters, only its name and where it lives.",
       "The skill makes one HTML diagram in English, in four looks.",
       "The orange mark says a line is different from when it was drawn. It never says the code is wrong.",
-      "A changed box loses its Checked mark until a fresh agent reads it again."
+      "A changed box loses its Checked mark until a fresh agent reads it again.",
+      "The pen shows only when something changed, and it never moves or resizes a board.",
+      "Every pen note is written by the tool from facts: the file, the line, before and now."
     ],
     "open_questions": [
       "The keys page is handed over only after a sale is signed. Who decides, and how is it left out?"
@@ -106,7 +108,7 @@
           "type": "end",
           "lane": "The agent",
           "title": "Ready to read",
-          "to_part": 4
+          "to_part": 5
         }
       ]
     },
@@ -188,9 +190,8 @@
     },
     {
       "title": "Mark what changed",
-      "summary": "The agent marks the changed boxes orange and still draws the rest. You decide whether they are checked again.",
+      "summary": "The agent marks the changed boxes orange, circles them with the pen and still draws the rest.",
       "lanes": [
-        "You",
         "The agent"
       ],
       "nodes": [
@@ -209,6 +210,14 @@
           "result": "Changed boxes named"
         },
         {
+          "id": "circle",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Circles the changed boxes",
+          "detail": "a pen circle and a number on each",
+          "result": "Numbered boxes"
+        },
+        {
           "id": "rest",
           "type": "step",
           "lane": "The agent",
@@ -223,6 +232,78 @@
           "title": "Counts the new files",
           "detail": "files on no page",
           "result": "A count on the top strip"
+        },
+        {
+          "id": "topen",
+          "type": "end",
+          "lane": "The agent",
+          "title": "Boxes that need a note",
+          "to_part": 4
+        }
+      ]
+    },
+    {
+      "title": "Write the pen notes",
+      "summary": "The agent writes a short note beside the changed boxes and gathers the notes on a last page. You decide whether the boxes are checked again.",
+      "lanes": [
+        "You",
+        "The agent"
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "lane": "The agent",
+          "title": "Changed boxes circled"
+        },
+        {
+          "id": "spot",
+          "type": "decision",
+          "lane": "The agent",
+          "title": "Empty place on the board?",
+          "branches": [
+            {
+              "label": "Yes",
+              "to": "note"
+            },
+            {
+              "label": "No",
+              "to": "under"
+            }
+          ]
+        },
+        {
+          "id": "note",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Writes the note there",
+          "detail": "one note per changed line, a pen line to each box",
+          "result": "A note beside its boxes",
+          "next": "line"
+        },
+        {
+          "id": "under",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Writes the note under the board",
+          "detail": "the numbers tie it to its boxes",
+          "result": "A note under the board"
+        },
+        {
+          "id": "line",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Circles the changed line",
+          "detail": "in the panel, with before and now",
+          "result": "The exact line marked"
+        },
+        {
+          "id": "gather",
+          "type": "step",
+          "lane": "The agent",
+          "title": "Gathers the notes",
+          "detail": "a last page named Notes",
+          "result": "Every note in one place"
         },
         {
           "id": "again",
@@ -244,14 +325,14 @@
           "id": "recheck",
           "type": "end",
           "lane": "The agent",
-          "title": "Changed boxes to check",
-          "to_part": 6
+          "title": "Boxes to check",
+          "to_part": 7
         },
         {
           "id": "marked",
           "type": "end",
           "lane": "You",
-          "title": "Keeps the marked diagram"
+          "title": "Keeps the diagram"
         }
       ]
     },
@@ -289,7 +370,7 @@
           "type": "end",
           "lane": "The agent",
           "title": "Parts found",
-          "to_part": 5
+          "to_part": 6
         }
       ]
     },
@@ -351,7 +432,7 @@
           "type": "end",
           "lane": "The agent",
           "title": "Parts agreed",
-          "to_part": 6
+          "to_part": 7
         }
       ]
     },
@@ -446,7 +527,7 @@
           "type": "end",
           "lane": "The agent",
           "title": "Ready",
-          "to_part": 7
+          "to_part": 8
         }
       ]
     },

@@ -29,7 +29,7 @@ test('board copies, columns in an overlay and their original agreements survive 
     if (title === 'Database') continue;
     const checked = title === 'Shades';
     if (checked) agreed.push({ card: Number(n), fingerprint });
-    changes.push({ number: Number(n), title, checked, startLine: 1, was, now, lineNumbers: [1, 2] });
+    changes.push({ number: Number(n), title, file: proof.file, checked, startLine: 1, was, now, lineNumbers: [1, 2] });
   }
   assert.equal(changes.length, 2);
   for (const style of ['clean', 'by-hand']) {
@@ -47,5 +47,12 @@ test('board copies, columns in an overlay and their original agreements survive 
     const column = changes.find(change => !change.checked).number;
     assert.ok(marked.includes('href="#panel-' + column + '">tint</a>'), 'strip opens a hidden column directly');
     assert.equal((marked.match(/class="board-dot changed"/gu) ?? []).length, 3, 'sheet, sheet proof, column');
+    const dialog = marked.match(/<aside class="gb-columns"[\s\S]*?<\/aside>/u)[0];
+    assert.match(dialog, /data-changed>[\s\S]*?class="change-pen-mark"/u, 'changed columns receive their pen');
+    const panel = marked.match(new RegExp('<aside class="panel" id="panel-' + column + '"[\\s\\S]*?</aside>', 'u'))[0];
+    assert.equal((panel.match(/<svg class="change-pen-code-circle"/gu) ?? []).length, 2);
+    assert.equal((panel.match(/class="change-pen-panel-note"/gu) ?? []).length, 2);
+    assert.equal((marked.match(/class="change-pen-notes-entry"/gu) ?? []).length, 2);
+    assert.match(marked, new RegExp('class="change-pen-notes-link" href="#card-' + column + '"', 'u'));
   }
 });

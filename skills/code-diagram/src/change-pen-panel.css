@@ -1,0 +1,50 @@
+.what-changed .change-pen-code {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 2px 0 0 -12px;
+  padding: 8px 12px;
+}
+.what-changed .change-pen-code code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.change-pen-code-circle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.change-pen-code-circle path {
+  fill: none;
+  stroke: var(--color-changed);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.panel section .change-pen-panel-note {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 8px;
+  color: var(--color-changed);
+  font: 400 18px/1.25 'Patrick Hand', cursive;
+}
+.change-pen-panel-note > span:last-child {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.change-pen-panel-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.change-pen-panel-note u {
+  text-decoration-style: wavy;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}

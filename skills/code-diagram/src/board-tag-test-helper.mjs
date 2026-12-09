@@ -50,8 +50,9 @@ export async function checkBoardTags(browser, folder, html, look, selectors) {
   const boxes = [];
   for (const [,number,body] of html.matchAll(/<aside class="panel" id="panel-(\d+)"[^>]*>([\s\S]*?)<\/aside>/gu)) {
     const title = body.match(/<h2[^>]*>([^<]+)<\/h2>/u)[1];
+    const file = body.match(/<p class="file">([^<]+)<\/p>/u)[1];
     const startLine = Number(body.match(/<span class="line-number">(\d+)<\/span>/u)[1]);
-    boxes.push({number:Number(number), title, startLine, lineNumbers:[startLine], was:['first'], now:['second']});
+    boxes.push({number:Number(number), title, file, startLine, lineNumbers:[startLine], was:['first'], now:['second']});
   }
   for (const gone of [false,true]) {
     const file = path.join(folder, 'tags-' + (gone ? 'missing-' : 'changed-') + look.filename);

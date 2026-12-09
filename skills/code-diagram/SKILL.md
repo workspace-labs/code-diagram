@@ -3,7 +3,7 @@ name: code-diagram
 description: Use when an owner wants a code diagram of a built project. Show which parts exist, then draw the approved parts in one scrolling file with their source lines.
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # Draw the code diagram
@@ -13,6 +13,7 @@ Run the commands below from the installed `code-diagram` folder that contains th
 1. Look at the folder's file names first. If there is no code, say “There is no code to read in this folder.” Stop before writing a list or drawing a page.
 2. Before opening any project file, ask “Where should I save the diagram?” Wait for the owner's answer.
    If the owner already has a diagram, run `node src/draw.mjs --check PROJECT_FOLDER DIAGRAM.html` before relying on it. Report changed boxes with their pages, files and line numbers. Report moved lines, missing files and new files as the tool names them. When there are differences, keep the four old files together. Run `node src/draw.mjs --mark PROJECT_FOLDER DARK_CLEAN.html NEW_DIAGRAM.html` with the old Dark Clean file and a new output name. Give the owner the four marked files. If the drawing is older, edited, belongs to another project or cannot be compared, give the tool’s reason and read the current code before drawing again.
+   When pen notes appear, tell the owner to follow the numbered circles or open the last page, Notes.
    After showing the marked files, if any box says CHANGED, ask “Do you want the changed boxes checked again?” Wait for the answer. On no, say “The marked diagram stays as it is.” On yes, give a fresh agent with no conversation history the [fresh reader’s instructions](fresh-reader.md) and only the [changed boxes and their current lines](references/card-list.md#checking-changed-boxes-again). Apply its agreements and give the owner the four files. If you cannot start a fresh agent, say so and leave the boxes CHANGED. Never record your own agreement.
 3. Read the code for Frontend, Backend, API, Database, and Keys and secrets. Keep key values masked in any source text you display. For each part you find, choose a real file and the lines that show what it does here. Mark a part missing only after checking the code.
 4. Write the first-page list using [the list format](references/card-list.md). Keep the list outside the project. Give the file path and line numbers. Never type source lines or a key's letters into the list. Run `node src/draw.mjs PROJECT_FOLDER LIST.json NEW_DIAGRAM.html` with the actual paths. Show the owner only “What this project has”. Say “This file contains lines of your code. Share it only with people who may see them.”

@@ -3,6 +3,8 @@ import { graphBadgeStyles } from './graph-badge-styles.mjs';
 import { sealDrawing, unsealMarkedDrawing } from './drawing-integrity.mjs';
 import { checkMark, checkNote, checkStrip } from './check-drawing.mjs';
 import { guidanceLines, hasNewFiles, newFileGuidance, panelGuidance } from './comparison-guidance.mjs';
+import { addChangePen, removeChangePen } from './change-pen.mjs';
+import { addChangePenDetails, removeChangePenDetails } from './change-pen-details.mjs';
 
 const styles = readFileSync(new URL('./marked-drawing.css', import.meta.url), 'utf8');
 const legend = '<li class="changed-key"><i aria-hidden="true"></i>Changed since the drawing</li>';
@@ -130,7 +132,7 @@ function markLegends(html) {
   });
 }
 
-function markStrip(html, changes, moved, lost, newFiles, notice) {
+function markStrip(html, changes, lost, newFiles, notice, guidance) {
   const main = html.slice(0, html.indexOf('</main>'));
   const primary = new Set(Array.from(main.matchAll(/\bid="((?:end-)?card-\d+)"/gu), m => m[1]));
   function boxLinks(boxes, caption) {
@@ -152,7 +154,10 @@ function markStrip(html, changes, moved, lost, newFiles, notice) {
       counts.push(stillChecked + ' OF ' + total + ' STILL CHECKED');
       const summary = '<b class="check-count changed">' + counts.join(' · ') + '</b>' +
         boxLinks(changes, changes.length === 1 ? 'Changed box' : 'Changed boxes') + boxLinks(lost, 'File moved or gone');
-      strip = strip.replace('<div class="check-strip">', '<div class="check-strip" data-before-count="' + originalChecked + '">')
+      // A 0.2.0 file may use the old wording under the integrity seal.
+      const corrected = /agreed with 1 card\.|The other 1 shows FILE FOUND ONLY/u.test(strip);
+      const wording = corrected ? ' data-singular-count' : '';
+      strip = strip.replace('<div class="check-strip">', '<div class="check-strip" data-before-count="' + originalChecked + '"' + wording + '>')
         .replace(/<b class="check-count [^"]+">[^<]*<\/b><p>[^<]*<\/p>/u, () => summary);
     }
     if (newFiles.length) {
@@ -162,9 +167,8 @@ function markStrip(html, changes, moved, lost, newFiles, notice) {
       strip = strip.replace('</div>', () => list + '</div>');
     }
     if (notice) strip = strip.replace('</div>', () => '<p class="privacy-note">' + text(notice) + '</p></div>');
-    const lines = guidanceLines(changes, moved, lost, newFiles);
-    return lines.length ? strip + '<section class="comparison-guidance"><h2>What to do now</h2>' +
-      lines.map(line => '<p>' + line + '</p>').join('') + '</section>' : strip;
+    return guidance.length ? strip + '<section class="comparison-guidance"><h2>What to do now</h2>' +
+      guidance.map(line => '<p>' + line + '</p>').join('') + '</section>' : strip;
   });
 }
 
@@ -184,11 +188,14 @@ export function markDrawing(html, changes, comparedDate, { moved = [], lost = []
   });
   const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(comparedDate + 'T00:00:00Z'));
-  const result = markStrip(marked, changes, moved, lost, newFiles, notice)
+  const guidance = guidanceLines(changes, moved, lost, newFiles);
+  const result = markStrip(marked, changes, lost, newFiles, notice, guidance)
     .replace(/(<p class="hint file" id="diagram-stamp"[^>]*>[^<]*)<\/p>/u,
       (_, stamp) => stamp + '<span class="comparison-date"> Compared again on ' + date + '.</span></p>')
     .replace('</head>', () => '<style id="comparison-colours">' + styles + '\n' + graphBadgeStyles(marked) + '</style></head>');
-  return sealDrawing(result, true);
+  const placements = [];
+  const withBoardPen = addChangePen(result, differences, anchorNumber, placements);
+  return sealDrawing(addChangePenDetails(withBoardPen, differences, placements, guidance, panelPattern), true);
 }
 
 // The visible "was" rows are the saved evidence. Two small attributes preserve
@@ -197,7 +204,7 @@ export function originalDrawing(html) {
   if (!html.includes('<style id="comparison-colours">')) return html;
   const before = new Map();
   const shifts = new Map();
-  let original = unsealMarkedDrawing(html).replace(panelPattern, (panel, n) => {
+  let original = removeChangePen(removeChangePenDetails(unsealMarkedDrawing(html))).replace(panelPattern, (panel, n) => {
     panel = panel.replace(/<p class="mark-guidance">[^<]*<\/p>/u, '');
     const status = panel.match(/ data-before="(checked|found-only)"/u);
     const shift = panel.match(/ data-line-shift="(-?\d+)"/u);
@@ -239,7 +246,7 @@ export function originalDrawing(html) {
       .replace(/<p class="new-files">[\s\S]*?<\/p>/u, '').replace(/<p class="privacy-note">[^<]*<\/p>/u, '');
     const checked = Number(strip.match(/data-before-count="(\d+)"/u)[1]);
     const total = Number(strip.match(/ OF (\d+) STILL CHECKED</u)[1]);
-    return checkStrip({ checked, total });
+    return checkStrip({ checked, total, legacyWording: !strip.includes(' data-singular-count') });
   }).replace(/<section class="comparison-guidance">[\s\S]*?<\/section>/u, '')
     .replaceAll(legend, '').replace(/<span class="comparison-date">[^<]*<\/span>/u, '')
     .replace(/<style id="comparison-colours">[^<]*<\/style>/u, '');

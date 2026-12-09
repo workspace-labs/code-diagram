@@ -8,9 +8,9 @@ Ask your AI agent to draw how a built project works. Open any card to read the e
 
 1. You need an AI agent that supports skills and Node.js 20 or later. Install Node.js if needed. Run `node --version` in a terminal and check that the first number is at least 20.
 2. Find your agent’s personal skills folder in its instructions. For example, Codex uses `.codex/skills` in your home folder. Create the folder if needed.
-3. Beside this README, open `skills`. Copy the whole `code-diagram` folder into the agent’s skills folder. Open the copy and check the version in `SKILL.md` under `metadata`. This release is `0.2.0`.
+3. Beside this README, open `skills`. Copy the whole `code-diagram` folder into the agent’s skills folder. Open the copy and check that the version in `SKILL.md` under `metadata` matches the release you copied.
 
-Version 0.2.0 was tested on a Mac. Windows and Linux were not tried for this version. An earlier release was tried on one Windows computer with Node.js 26 and Microsoft Edge: it drew all seven pages for a small project, a fresh reader agreed with every card, the pages opened offline at desktop and phone widths, and the full test suite passed. One test was skipped there because that computer does not allow file links without administrator rights. Firefox and Safari have not been tried.
+Version 0.3.0 was tested in Chrome on a Mac. Other browsers, Windows, Linux and a real phone were not tried for this version. An earlier release was tried on one Windows computer with Node.js 26 and Microsoft Edge: it drew all seven pages for a small project, a fresh reader agreed with every card, the pages opened offline at desktop and phone widths, and the full test suite passed. One test was skipped there because that computer does not allow file links without administrator rights. Firefox and Safari have not been tried.
 
 ## Ask for a diagram
 
@@ -28,6 +28,8 @@ The date, saved code version when available, and note about unsaved changes iden
 
 Ask your agent to check your saved diagram. Open a changed box to see its earlier and current lines. The diagram also shows lines that moved, files it can no longer find, and new files on no page. **What to do now** explains each mark. You can ask for a fresh agent to read the changed boxes again. Each box it agrees with returns to **CHECKED**.
 
+New in 0.3.0, the pen circles and numbers each changed box. A handwritten note points to the box, and the panel circles the exact line that changed. The last page, **Notes**, gathers the changes and links to their boxes.
+
 From the installed skill folder, use the first command for a report and the second to save the four marked looks. Keep the four originals together, start from Dark Clean and choose a new output name. Replace the example paths with your own.
 
 ```sh
@@ -35,7 +37,7 @@ node src/draw.mjs --check PROJECT_FOLDER DIAGRAM.html
 node src/draw.mjs --mark PROJECT_FOLDER DARK_CLEAN.html NEW_DIAGRAM.html
 ```
 
-Draw an older diagram again once to use this comparison. The check catches a careless hand edit. Someone deliberately forging a diagram can also replace its checks. Changes entirely inside a hidden value stay hidden. Some other text may be hidden when it could contain a previously hidden value.
+Diagrams from 0.2.0 still open and can be checked. For a diagram from before 0.2.0, draw it again once to use this comparison. The check catches a careless hand edit. Someone deliberately forging a diagram can also replace its checks. When a hidden value changes length or character kinds, the pen says “A hidden value changed.” If the replacement has the same length and kinds of characters and the rest of the line stays the same, the check misses the swap. Some other text may be hidden when it could contain a previously hidden value.
 
 ## Report a problem or go back
 

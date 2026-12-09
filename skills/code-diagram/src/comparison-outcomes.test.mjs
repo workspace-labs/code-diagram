@@ -69,7 +69,10 @@ test('the next steps below the strip match the last lines of the check as each k
     ok('--mark', project, input, target);
     const html = await readFile(target, 'utf8');
     const card = html.match(/<\/div><section class="comparison-guidance"><h2>What to do now<\/h2>(.*?)<\/section>/u);
-    assert.deepEqual(card ? [...card[1].matchAll(/<p>(.*?)<\/p>/gu)].map(match => match[1]) : [], expected);
+    const lines = card ? [...card[1].matchAll(/<p>(.*?)<\/p>/gu)].map(match => match[1]) : [];
+    const guided = expected.includes(changed);
+    if (guided) assert.match(lines.at(-1), / Follow pen note 1 on the page\.$/u);
+    assert.deepEqual(lines.map(line => line.replace(/ Follow pen note 1 on the page\.$/u, '')), expected);
     if (expected.length) {
       const footer = expected.map(line => line === added ? newFileAction : line);
       assert.deepEqual(report.split('\n').slice(-footer.length), footer);

@@ -54,9 +54,9 @@ function legacyRow(file, mask, raw, identity, revisions) {
 
 export async function savedMasks(record, boxes, files, root, redactor) {
   const saved = new Map((record.masks ?? []).map(([file, entries]) => [file, new Map(entries)]));
+  const rechecked = new Map(Object.entries(record.recheckedMasks ?? {}).map(([n, rows]) => [Number(n), new Map(rows)]));
   function entriesFor(box) {
-    return Object.hasOwn(record.recheckedMasks ?? {}, box.number)
-      ? new Map(record.recheckedMasks[box.number]) : saved.get(box.file);
+    return rechecked.get(box.number) ?? saved.get(box.file);
   }
   const seen = new Set();
   const missing = new Set();
@@ -196,6 +196,18 @@ export async function savedMasks(record, boxes, files, root, redactor) {
     },
     missingContext(box) {
       return missing.size > 0 && box.was.some((_, i) => missing.has(box.file + '\0' + (box.startLine + i)));
+    },
+    hiddenChange(box, offset, row, now) {
+      const was = box.was[offset];
+      // A previously withheld whole row may have a different span layout
+      // from the redactor's ordinary rendering of the same current row.
+      if (was === '[hidden]' || currentLines.get(box.file)[row] !== now) return false;
+      const previous = entriesFor(box)?.get(box.startLine + offset);
+      const ranges = rawRanges.get(box.file)?.get(row) ?? [];
+      if (now !== was && (previous?.positions?.length ?? 0) !== ranges.length) return true;
+      if (!previous?.spans?.length || !ranges.length) return false;
+      const current = ranges.map(([first, last]) => maskShape(files.get(box.file)[row].slice(first, last)));
+      return JSON.stringify(previous.spans) !== JSON.stringify(current);
     },
     hideLine(file, row, now, was, missingContext) {
       // Without the saved context, protect changed rows of that box and

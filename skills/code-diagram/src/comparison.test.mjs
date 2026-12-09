@@ -60,8 +60,12 @@ test('comparison learns declared private settings across files before preparing 
   rows[0] = 'pick("' + secret + '")';
   await write('palette.js', rows.join('\n'));
   const result = await compareDrawing(project, html);
-  assert.equal(result.changes.length, 2);
-  assert.ok(result.changes.every(box => box.now[0] === 'pick("[hidden]")' && box.nowHidden));
+  const palette = result.changes.filter(box => box.file === 'palette.js');
+  const settings = result.changes.filter(box => box.file === 'settings.js');
+  assert.equal(palette.length, 2);
+  assert.ok(palette.every(box => box.now[0] === 'pick("[hidden]")' && box.nowHidden));
+  assert.equal(settings.length, 3);
+  assert.ok(settings.every(box => box.now[0] === box.was[0] && box.hiddenChangedLines.has(1)));
   assert.ok(!JSON.stringify(result).includes(secret));
   result.assertSafeForOutput(html);
 });
@@ -192,8 +196,9 @@ test('the original cross-file rotation with no surviving old declaration hides b
   rows[0] = 'pick("' + secret + '")';
   await write('palette.js', rows.join('\n'));
   const result = await compareDrawing(project, html);
-  assert.equal(result.changes.length, 2);
-  for (const box of result.changes) {
+  const palette = result.changes.filter(box => box.file === 'palette.js');
+  assert.equal(palette.length, 2);
+  for (const box of palette) {
     assert.equal(box.now[0], '[hidden]');
     assert.equal(box.nowHidden, true);
   }

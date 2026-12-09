@@ -16,15 +16,19 @@ function wrappedLines(text, width, size, limit) {
   if (!text) return 0;
   let lines = 1, used = 0;
   for (const word of text.trim().split(/\s+/u)) {
-    let advance = 0;
-    for (const letter of word) advance += advanceByLetter.get(letter) ?? 1;
-    const pixels = advance * size;
+    const pixels = handAdvance(word, size);
     if (used && used + size * .27 + pixels > width) { lines++; used = 0; }
     lines += Math.max(0, Math.ceil(pixels / width) - 1);
     used = pixels > width ? pixels % width || width : used + (used ? size * .27 : 0) + pixels;
     if (lines >= limit) return limit;
   }
   return lines;
+}
+
+export function handAdvance(text, size) {
+  let advance = 0;
+  for (const letter of text) advance += advanceByLetter.get(letter) ?? 1;
+  return advance * size;
 }
 
 export function handCardHeight(item, textWidth, padding) {

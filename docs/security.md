@@ -1,5 +1,5 @@
 # Security: code-diagram
-> v3 · Approved 2026-12-09
+> v4 · Approved 2026-12-09
 
 ## Who can get in
 - Nobody signs in. The skill runs on the owner's computer, inside the agent the owner already uses, and reads only the project the owner points it at.
@@ -25,6 +25,7 @@ Who is not trusted: the text inside the project's files. It was not written by t
 - A project's keys are never shown: only a key's name and where it lives, never its letters, also inside the real lines a panel shows.
   - Changed 2026-12-08: added: the same holds for the "was" line and the "now" line of a changed box. Both pass through the same hiding before they are shown.
   - Changed 2026-12-09: added: so that a later check can follow a hidden value, a diagram keeps, for each one, where it sat in its line, about how long it was and what kinds of characters it had. It never keeps the letters. Found in the review of version 0.2.0 and written here so the page says what is true.
+  - Changed 2026-12-09: added for version 0.3.0: the same holds for every pen note, on the board, in the panel and on the Notes page. A note is written only from lines that already passed through the hiding, so it can never show a key's letters.
 - The agent never writes a key's letters in the chat, in the list it hands to the drawing tool, or in any message of the tool.
 
 ## Personal data

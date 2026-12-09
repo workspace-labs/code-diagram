@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — 2026-12-09
+
+- The pen circles and numbers each changed box. A handwritten note on the board points to its boxes with a pen line. Open a box to see the exact changed line circled in its panel.
+- The last page, **Notes**, gathers the changes and links back to the numbered boxes. Diagrams from 0.2.0 still open and can be checked.
+
 ## 0.2.0 — 2026-12-09
 
 - Check a saved diagram against the code. Changed boxes show the earlier and current lines. A box keeps its mark if its lines only moved. The diagram also names missing files and counts new files that appear on no page.

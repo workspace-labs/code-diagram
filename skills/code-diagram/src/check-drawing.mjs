@@ -12,12 +12,15 @@ export function checkNote(checked, rechecked = false) {
   return `<p class="check-note">${sentence}</p>`;
 }
 
-export function checkStrip({ checked, total }) {
+export function checkStrip({ checked, total, legacyWording = false }) {
   const complete = checked === total;
   let sentence = 'The files exist, but nobody checked that the cards say what the files do.';
   if (checked > 0) {
+    const cards = checked === 1 && !legacyWording ? 'card' : 'cards';
+    const other = total - checked;
+    const show = other === 1 && !legacyWording ? 'shows' : 'show';
     sentence = complete ? 'A fresh agent opened every file and agreed with every card.'
-      : `A fresh agent agreed with ${checked} cards. The other ${total - checked} show FILE FOUND ONLY.`;
+      : `A fresh agent agreed with ${checked} ${cards}. The other ${other} ${show} FILE FOUND ONLY.`;
   }
   const honesty = 'Drawn by an AI agent from the code. It can be wrong: select a card to see the real lines. It shows how the project works and does not look for what is wrong.';
   return `<div class="check-strip"><b class="check-count ${complete ? 'checked' : 'found-only'}">${checked} OF ${total} CHECKED</b><p>${sentence}</p><p class="check-honesty">${honesty}</p></div>`;

@@ -1,5 +1,5 @@
 # Plan: code-diagram
-> v6 · Approved 2026-12-09
+> v7 · Approved 2026-12-09
 
 ## How to read it
 Steps run in order. Status: not started · ⛔ waits for a TBD choice · ◐ built, waiting for your check · ✅ checked by you.
@@ -9,6 +9,7 @@ M5 and M6 are parked in the PRD, so no step builds them. The skill is built in a
 The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test project. No example project is built for the skill, and none ships with it. "The SmartRoute copy" below always means that throwaway copy, never the original folder.
 
 - Changed 2026-12-08: steps 13 to 19 added for version 0.2.0, "what changed" (PRD v6: M8 changes, M9 to M13 are new). Steps 1 to 12 keep their history. Steps 13 to 19 work on a fresh throwaway copy of SmartRoute, never the original folder, and nothing of SmartRoute enters the repository.
+- Changed 2026-12-09: steps 20 to 25 added for version 0.3.0, the pen (PRD v8: M15 to M18 are new, M8 to M14 work today). Steps 1 to 19 keep their history. Steps 20 to 25 work on a fresh throwaway copy of SmartRoute, never the original folder, and nothing of SmartRoute enters the repository. Every trial draws from the card list of the approved boards.
 
 ## Steps
 
@@ -139,4 +140,40 @@ The skill is tried on a throwaway copy of SmartRoute, Mohammad's own test projec
 - **Covers:** M1, M2, M3, M4, M7, M8, M9, M10, M11, M12, M13, TRD: AI part (Checked by), TRD: Where it lives (Release recovery), DESIGN.md: Must-have rules
 - **How we know it works:** On a fresh SmartRoute copy with the finished build: every check of step 13 is run again with the same results, and the checks of steps 14 to 18 pass in one go. The ten examples of the TRD pass (the four, and the six for what changed). A diagram drawn by 0.1.2 still opens, and an old card list still draws. The contrast of the Changed colour is measured in Dark and in Light. The version is 0.2.0 in `SKILL.md`, with a dated line in `CHANGELOG.md` and the README saying what is new. Going back to 0.1.2 is tried on a copy. The two workflow pairs are in `docs/workflow/`. Nothing is pushed and nothing is installed on his computers until Mohammad says so.
 - **Built:** The 0.2.0 candidate names its version on each new diagram. The README and changelog describe what changed. A disposable installation went back to 0.1.2 and diagrams from both versions reopened.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 20: A safe copy, and today's checks before any change
+- **Covers:** M1, M2, M3, M4, M7, M8, M9, M10, M11, M12, M13, M14
+- **How we know it works:** This step changes nothing in the skill. The released 0.2.0 stays as it is, and the work happens on a branch. On a fresh SmartRoute copy, with the untouched 0.2.0 and the card list of the approved boards: the checks of M1, M2, M3, M4, M7 and M8 are run, then the checks of M9 to M14 (one changed line, moved lines, a renamed file, a new file, a diagram edited by hand, another project's folder, the question about a second check, the guidance words), and each real result is written down. The ten examples of the TRD pass. Any check that already fails is told to Mohammad before the work starts.
+- **Built:** Recorded the untouched 0.2.0 results and matched all marked looks against relocated copies. Five saved agreements were already stale. The tool accepted the other 364. The log names the agent and owner checks still to try.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 21: One changed box gets the pen, end to end
+- **Covers:** M15, TRD: Brain (The pen), TRD: Screen, DESIGN.md: Pieces (Pen)
+- **How we know it works:** On the copy, change one line that a box on the Backend board reads, and make the marked diagram. That box has a pen circle and a number; one handwritten note sits in an empty place of the board, says which line changed and carries the box's number; a pen line runs from the note to the box. Open the same page of a diagram made by 0.2.0 from the same change, beside it: the board has the same size and sits in the same place, and every box that was there is still there. The note covers no box and no words. It looks right in all four files (Dark, Light, Clean, By hand), and the file holds no JavaScript. Set beside the approved sample, the circle, the number, the note and the line look the same.
+- **Built:** The tool draws static numbered circles and linked notes in all four looks. One Backend note and its line sit in a free cell when there is room. Other notes sit below their boards. Chrome measured the same positions and sizes for the Backend board and all 25 cards as in 0.2.0. Only note 1 says “Start here.” The line reaches both the stop and the question in their respective trials, and the wavy underline clears the following line.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 22: The tool finds the empty place on every board
+- **Covers:** M15, TRD: Brain (The pen), DESIGN.md: Must-have rules
+- **How we know it works:** Change one line that boxes on three pages read: each of those pages has one note carrying the numbers of all its boxes, the first note says "Start here", and each note sits in an empty place the tool chose itself. Plant a change on each kind of page in turn (What this project has, Frontend, Backend, API, Database, Keys and secrets, End to end): on every one the note covers no box and no words, and the board keeps its size and place. On a board with no empty place the note is written under the board with its numbers. Make the window narrow, and open the file in a browser that cannot place the note: the notes are listed under the board. A diagram with no change has no pen.
+- **Built:** The tool makes one numbered note per changed line on each page. It draws lane arrows where there is room to reach the box clear of the board's words, and the other boxes keep their rings. The trial notes fit in the first-page grid and the open Backend and API cells from 1100 to 1650 px. The other trial boards use notes below the board. Chrome measured 672 matching board and box layouts across all four looks, and all four relocated copies matched byte for byte.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 23: The pen line shows whole under the mouse
+- **Covers:** M16, DESIGN.md: Pieces (Pen), DESIGN.md: Must-have rules
+- **How we know it works:** At rest every pen line passes under the other boxes and shows only in the gaps. Put the mouse on a line between two boxes: the whole line shows from its note to its box, a little stronger, and no other line changes. The same from the note and from the box, and with the Tab key on the note and on the box, with a visible focus ring. Take the mouse away: the line goes back under. Nothing on the page moves at any time. With a box's panel open, no pen piece is drawn on top of the panel.
+- **Built:** The line and its tip rise and thicken when the mouse is on the stroke, its note or its box, or when Tab reaches the note or box. HTML and CSS keep the letters readable where the overview line crosses a card. The mouse can catch only the drawn stroke or tip, and the grid check found no pen target blocking a link. Chrome matched the resting pictures and the board and box positions.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 24: The circled line of code, the Notes page, and one wording fix
+- **Covers:** M17, M18, M14, Security: Secrets, DESIGN.md: Pieces (Pen)
+- **How we know it works:** Press a changed box: in its panel the "now" line has a pen circle, and the note under it names the word that changed, before and now, with the box's number. Change a line that holds a made-up key: no pen note anywhere shows a letter of the key, and the letters are nowhere in the diagram file. The last page is named Notes: each changed line once, the numbered boxes that read it, each a link that jumps to its box, then what to do now; every other page says "of" the new page count. A diagram with no change has no Notes page. The "What to do now" box says to follow the pen notes. The word "teacher" is in no page, and in no file of the skill a user reads. The count strip says "agreed with 1 card" for one and "cards" for more.
+- **Built:** Each changed line has a circle and a numbered note in its panel. The panel and Notes use the same short, masked wording, with “It now also reads” for additions and “It no longer reads” for removals. Notes links back to the boxes and updates the page count. The guidance follows the ring numbers, and the count strip uses the singular for one card. A second check removes the pen from accepted boxes and drops Notes when the last change is accepted.
+- **Status:** ✅ checked 2026-12-09
+
+### Step 25: Everything again, then release 0.3.0
+- **Covers:** M1, M2, M3, M4, M7, M8, M9, M10, M11, M12, M13, M14, M15, M16, M17, M18, TRD: AI part (Checked by), TRD: Where it lives (Release recovery), TRD: How the code is written (File size), DESIGN.md: Must-have rules
+- **How we know it works:** On a fresh SmartRoute copy with the finished build: every check of step 20 is run again with the same results, and the checks of steps 21 to 24 pass in one go. The thirteen examples of the TRD pass (the ten, and the three for the pen). A diagram drawn by 0.2.0 still opens and can still be checked, and after a second check the boxes a fresh agent agrees with lose their pen. The contrast of the pen's words is measured in Dark and in Light. `SKILL.md` is counted: under about 1,500 words. The version is 0.3.0 in `SKILL.md`, with a dated line in `CHANGELOG.md` and the README saying what is new. Going back to 0.2.0 is tried on a copy. The workflow pairs are in `docs/workflow/`. Nothing is pushed and nothing is installed on his computers until Mohammad says so.
+- **Built:** Replayed Step 20 and ran the thirteen tool examples on fresh copies. The pen kept the marked 0.2.0 board geometry in all four looks. Fresh agreements cleared the pen from accepted boxes, and the all-agreed trial returned to seven pages. Verified contrast against the approved backgrounds and rehearsed going back to 0.2.0 on a disposable copy. Prepared the 0.3.0 release files for review.
 - **Status:** ✅ checked 2026-12-09

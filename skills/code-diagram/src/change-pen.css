@@ -1,0 +1,197 @@
+.change-pen-mark,.change-pen-note { color:var(--color-changed); font-family:'Patrick Hand',cursive; }
+.change-pen-mark { position:absolute; inset:0; pointer-events:none; }
+.change-pen-circle {
+  position:absolute; inset:-11px -13px; width:calc(100% + 26px); height:calc(100% + 22px);
+  overflow:visible;
+}
+.change-pen-circle path,.change-pen-line path,.change-pen-tip path {
+  fill:none; stroke:var(--color-changed); stroke-width:1.7; stroke-linecap:round;
+  stroke-linejoin:round; vector-effect:non-scaling-stroke;
+}
+/* On the wide overview cards a rounder stroke would cut across their
+   left-aligned title and file name. Keep the pen outside that text. */
+.overview .change-pen-circle path {
+  d:path("M52 5 C78 3 94 5 97 18 C100 32 100 68 97 82 C94 95 76 96 47 96 C20 96 6 94 3 82 C0 68 0 32 3 18 C6 6 22 5 52 5 C67 5 78 6 86 8");
+}
+.change-pen-number {
+  display:inline-grid; place-items:center; min-width:22px; height:22px; padding-inline:2px;
+  flex:none; border:1.7px solid currentColor; border-radius:50%; background:var(--surface);
+  font:400 15px/1 'Patrick Hand',cursive;
+}
+.change-pen-mark > .change-pen-number { position:absolute; left:-17px; top:-15px; }
+/* The composed board also has closely stacked, single-line proof links. */
+:is(.board-statement,.board-write-line,.board-caption,.board-number) .change-pen-circle {
+  inset:0 -5px; width:calc(100% + 10px); height:100%;
+}
+:is(.board-statement,.board-write-line,.board-caption,.board-number) .change-pen-circle path {
+  d:path("M54 4 C72 2 90 4 96 6 Q99 7 99 28 L99 72 Q99 94 96 95 L5 96 Q1 95 1 74 L1 29 Q1 5 6 5 Z");
+}
+:is(.board-statement,.board-write-line) .change-pen-mark > .change-pen-number { left:-23px; top:-3px; }
+/* Graph relationship tags can sit just left of a sheet's top corner. */
+.gb-slot > .gb-sheet > .change-pen-mark > .change-pen-number { left:-2px; }
+
+/* The lane headings sit just above the cards, and the labelled arrows
+   occupy the gaps between them. Keep the pen on the card's edge. */
+.part-board:is([data-kind="backend"],[data-kind="api"],[data-kind="keys"]) .change-pen-circle {
+  inset:0; width:100%; height:100%;
+}
+.part-board:is([data-kind="backend"],[data-kind="api"],[data-kind="keys"]) .change-pen-circle path {
+  d:path("M52 1 C78 0 96 1 99 2 Q99.8 4 99.8 11 L99.8 86 Q99.8 97 99 98 C96 99 66 99 45 99 C24 99 4 99 1 98 Q.2 96 .2 88 L.2 12 Q.2 3 1 2 C5 1 31 1 52 1 C63 1 72 2 80 2");
+}
+.part-board:is([data-kind="backend"],[data-kind="api"],[data-kind="keys"]) .change-pen-mark > .change-pen-number {
+  left:auto; right:calc(100% - 10px); top:1px;
+}
+.lane-track .part-card > .change-pen-mark > .change-pen-number { left:2px; right:auto; }
+.lane-track :is(.lane-node,.lane-refusal):has(.change-pen-mark) { container:change-pen-card / inline-size; }
+@container change-pen-card (max-width:111.99px) {
+  /* A narrow card's centred badge needs its corner. The lower right
+     edge is below the adjacent yes/no lettering. */
+  .lane-track .part-card > .change-pen-mark > .change-pen-number {
+    left:calc(100% - 6px); right:auto; top:auto; bottom:0;
+  }
+}
+.lane-track .part-question > .change-pen-mark > .change-pen-circle path {
+  d:path("M52 2 C67 1 79 1 88 2 C92 17 97 37 99 50 C96 64 92 85 88 97 C75 98 60 98 48 98 C33 99 21 98 12 97 C8 84 3 64 1 50 C4 36 9 13 12 3 C23 2 38 3 52 2 C63 2 69 2 77 3");
+}
+.lane-track .part-stop > .change-pen-mark > .change-pen-circle path {
+  d:path("M52 2 C79 2 93 0 98 32 C100 42 99 61 98 71 C94 98 78 99 47 98 C20 98 7 98 3 72 C0 58 1 41 3 30 C8 2 25 3 52 2 C62 2 70 3 77 4");
+}
+
+/* The page's bottom padding can already hold a short note. When it wraps,
+   let the note take a full row so it never sits over the following page. */
+.diagram-page:has(> .change-pen-notes) { --pen-footer:32px; padding-bottom:0; }
+.diagram-page:has(> .part-board):has(> .change-pen-notes) { --pen-footer:24px; padding-bottom:0; }
+@media (max-width:720px) {
+  .diagram-page:has(> .change-pen-notes) { --pen-footer:24px; }
+}
+.change-pen-notes {
+  display:flex; flex-wrap:wrap; align-items:start; gap:4px 24px;
+  min-height:var(--pen-footer,0px); max-width:1300px; margin-inline:auto;
+}
+.change-pen-note {
+  display:flex; align-items:flex-start; gap:6px; max-width:100%;
+  font-size:17px; line-height:1.16; text-decoration:none; overflow-wrap:anywhere;
+}
+.change-pen-copy { min-width:0; }
+@media (max-width:720px) {
+  .change-pen-note { display:block; }
+  .change-pen-note > .change-pen-number { margin:0 6px 3px 0; vertical-align:middle; }
+}
+.change-pen-note:focus-visible { outline:2px solid var(--route); outline-offset:2px; }
+.change-pen-note u { text-decoration-style:wavy; text-decoration-thickness:1px; text-underline-offset:1px; }
+.change-pen-cell,.change-pen-connector { display:none; }
+.change-pen-line { display:block; width:100%; height:100%; overflow:visible; }
+.change-pen-line path,.change-pen-tip path { stroke-width:var(--pen-line-weight,1.7); }
+
+/* Keep pen ink and focused cards in the scroll area, below a proof panel. */
+main:has(.change-pen-mark) { isolation:isolate; }
+/* A note below Database can also reveal the existing columns dialog. */
+.gb-columns:has(a:target > .change-pen-mark) { display:block; }
+
+@supports (top:anchor(--change-box top)) {
+  @media (min-width:1051px) {
+    .diagram-page:has(.change-pen-placed) { position:relative; container:change-pen-page / inline-size; }
+    .lane-track:has(> .change-pen-cell),.overview:has(> .change-pen-cell) { position:relative; }
+    .change-pen-cell {
+      display:block; position:absolute; grid-column:var(--pen-cell-start) / var(--pen-cell-end);
+      grid-row:2 / 4; inset:0; pointer-events:none;
+    }
+    .change-pen-cell.overview-cell { grid-row:2; }
+    .change-pen-placed {
+      position:var(--pen-position,static); anchor-name:var(--pen-note);
+      left:calc(anchor(var(--pen-cell) left) + 14px); right:calc(anchor(var(--pen-cell) right) + 14px);
+      top:calc(anchor(var(--pen-cell) top) + var(--pen-note-top,6px));
+      width:var(--pen-width,auto); max-width:var(--pen-max,100%);
+      transform:var(--pen-tilt,none); z-index:5;
+    }
+    .diagram-page:has(> .overview) .change-pen-placed { --pen-note-top:9px; }
+    .change-pen-extra { display:var(--pen-extra,inline); }
+    /* Boxes and the original arrows paint over the trace. The entire main
+       stays behind panels, including these layers. */
+    .diagram-page:has(.change-pen-connector) :is(.card,.part-card,.lane-wire,.lane-heading,.lane-stage-row) {
+      position:relative; z-index:2;
+    }
+    /* Long overview lines can pass through a neighbouring card. While
+       ink is raised, keep its face over resting lines and its words over
+       the raised ink. The face also keeps the card's original hit area. */
+    .diagram-page:has(.change-pen-connector) > .overview > .card {
+      z-index:var(--pen-card-layer,2);
+    }
+    .diagram-page:has(.change-pen-connector) > .overview > .card::after {
+      content:var(--pen-card-face,none); position:absolute; inset:-1px; z-index:2;
+      background:inherit; border:inherit; border-radius:inherit;
+      width:auto; height:auto; clip-path:none; transform:none; pointer-events:auto;
+    }
+    .diagram-page:has(.change-pen-connector) > .overview > .card::before {
+      z-index:var(--pen-card-frame-layer,auto);
+    }
+    .diagram-page:has(.change-pen-connector) > .overview > .card > span {
+      z-index:var(--pen-card-words-layer,auto);
+    }
+    .change-pen-connector {
+      display:var(--pen-display,none); pointer-events:none;
+      --from-left:anchor(var(--pen-note) right);
+      --from-right:anchor(var(--pen-note) right);
+      --from-top:anchor(var(--pen-note) center);
+      --from-bottom:anchor(var(--pen-note) center);
+      --to-left:calc(anchor(var(--pen-box) left) - 9px);
+      --to-right:calc(anchor(var(--pen-box) left) + 9px);
+      --to-top:anchor(var(--pen-box) center);
+      --to-bottom:anchor(var(--pen-box) center);
+      --tip-angle:0deg;
+    }
+    .change-pen-connector.left {
+      --to-left:calc(anchor(var(--pen-box) right) + 9px);
+      --to-right:calc(anchor(var(--pen-box) right) - 9px);
+      --tip-angle:180deg;
+    }
+    .change-pen-connector:is(.lane-rise,.lane-level) {
+      --to-left:calc(anchor(var(--pen-box) left) - 4px);
+      --to-right:calc(anchor(var(--pen-box) left) + 4px);
+    }
+    .change-pen-connector.lane-rise {
+      /* At least 7px below the centre of the 50px main row. The
+         refusal's ring starts after the 19px drop row. */
+      --to-top:calc(anchor(var(--pen-box) bottom) - 18px);
+      --to-bottom:calc(anchor(var(--pen-box) bottom) + 18px);
+    }
+    .change-pen-connector.up {
+      --to-left:calc(anchor(var(--pen-box) var(--pen-corner)) + var(--pen-corner-offset));
+      --to-right:calc(anchor(var(--pen-box) var(--pen-corner)) - var(--pen-corner-offset));
+      --to-top:calc(anchor(var(--pen-box) bottom) + 8px);
+      --to-bottom:calc(anchor(var(--pen-box) bottom) - 8px);
+      --tip-angle:-90deg;
+    }
+    .change-pen-connector.from-left {
+      --from-left:anchor(var(--pen-note) left);
+      --from-right:anchor(var(--pen-note) left);
+    }
+    .change-pen-connector.from-top {
+      --from-left:calc(anchor(var(--pen-note) left) + 23px);
+      --from-right:calc(anchor(var(--pen-note) left) - 23px);
+      --from-top:anchor(var(--pen-note) top);
+      --from-bottom:anchor(var(--pen-note) top);
+    }
+    /* Only the quadrant spanned by the anchors has a positive width and
+       height. Two spare pixels keep a near-horizontal trace visible. */
+    :is(.change-pen-curve,.change-pen-hit) { position:absolute; }
+    .change-pen-curve { overflow:hidden; z-index:var(--pen-line-layer,1); }
+    :is(.change-pen-curve,.change-pen-hit).east { left:var(--from-left); right:var(--to-right); }
+    :is(.change-pen-curve,.change-pen-hit).west { left:var(--to-left); right:var(--from-right); --mirror-x:-1; }
+    :is(.change-pen-curve,.change-pen-hit).south { top:calc(var(--from-top) - 1px); bottom:calc(var(--to-bottom) - 1px); }
+    :is(.change-pen-curve,.change-pen-hit).north { top:calc(var(--to-top) - 1px); bottom:calc(var(--from-bottom) - 1px); --mirror-y:-1; }
+    :is(.change-pen-curve,.change-pen-hit) svg { transform:scale(var(--mirror-x,1),var(--mirror-y,1)); }
+    :is(.change-pen-tip,.change-pen-tip-hit) {
+      position:absolute; left:calc(var(--to-left) - 7px); top:calc(var(--to-top) - 7px);
+      width:14px; height:14px; transform:rotate(var(--tip-angle)) translateX(-5px);
+    }
+    .change-pen-tip { z-index:var(--pen-line-layer,1); }
+    /* Match the ink's clip. A collapsed quadrant must have no hit area. */
+    :is(.change-pen-hit,.change-pen-tip-hit) { z-index:1; clip-path:inset(0); }
+    .change-pen-hit svg { display:block; width:100%; height:100%; }
+    :is(.change-pen-hit,.change-pen-tip-hit) path {
+      fill:none; stroke:transparent; stroke-width:10; stroke-linecap:round; stroke-linejoin:round;
+      vector-effect:non-scaling-stroke; pointer-events:stroke;
+    }
+  }
+}

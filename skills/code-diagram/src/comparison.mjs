@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import { assertDrawingIntact } from './drawing-integrity.mjs';
+import { removeChangePenPanel } from './change-pen-panel.mjs';
 import { guidanceLines, newFileGuidance } from './comparison-guidance.mjs';
 import { newFileReport, noInventory } from './code-inventory.mjs';
 import { createRedactor } from './redact-part.mjs';
@@ -24,7 +25,8 @@ function decode(text) {
 export function sameEvidence(leftHtml, rightHtml, { ignoreGuidance = false } = {}) {
   // Earlier marks have the same evidence without the owner's guidance.
   // Both source files are independently integrity-checked before comparison.
-  const evidence = panel => ignoreGuidance ? panel?.replace(/<p class="mark-guidance">[^<]*<\/p>/gu, '') : panel;
+  const evidence = panel => ignoreGuidance && panel
+    ? removeChangePenPanel(panel).replace(/<p class="mark-guidance">[^<]*<\/p>/gu, '') : panel;
   const record = leftHtml.match(recordPattern)?.[0];
   if (!record || record !== rightHtml.match(recordPattern)?.[0]) return false;
   const rightPanels = rightHtml.matchAll(panelPattern);
@@ -145,7 +147,17 @@ export async function compareDrawing(projectFolder, html, { forReader = false } 
     const { file, startLine, was } = box;
     const source = sources.get(file);
     const location = source && locateRange(source, was, startLine);
-    if (location?.exact && location.start + 1 === startLine) continue;
+    // The public spelling can stay the same when a hidden span changes shape.
+    // Compare only the coarse descriptors already used by the hiding step.
+    const hiddenChangedLines = new Set();
+    if (location) {
+      for (const [offset] of was.entries()) {
+        const row = location.start + offset;
+        if (masks.hiddenChange(box, offset, row, source.lines[row])) hiddenChangedLines.add(row + 1);
+      }
+    }
+    const exact = location?.exact && !hiddenChangedLines.size;
+    if (exact && location.start + 1 === startLine) continue;
     const safeBox = {
       ...box, description: redactor.hide(box.description), file: redactor.hide(file), title: redactor.hide(box.title), page: redactor.hide(box.page),
       was: was.map(redactor.hide),
@@ -156,16 +168,17 @@ export async function compareDrawing(projectFolder, html, { forReader = false } 
     }
     const newStartLine = location.start + 1;
     const now = source.lines.slice(location.start, location.start + was.length);
-    if (location.exact) {
+    if (exact) {
       moved.push({ ...safeBox, newStartLine, now });
       continue;
     }
     const lineNumbers = [];
     const missingContext = masks.missingContext(box);
     for (let i = 0; i < was.length; i++) {
-      if (now[i] === was[i]) continue;
+      const same = now[i] === was[i];
+      if (same && !hiddenChangedLines.has(newStartLine + i)) continue;
       lineNumbers.push(newStartLine + i);
-      if (now[i] && masks.hideLine(file, location.start + i, now[i], was[i], missingContext)) now[i] = '[hidden]';
+      if (!same && now[i] && masks.hideLine(file, location.start + i, now[i], was[i], missingContext)) now[i] = '[hidden]';
     }
     const reader = {};
     if (forReader) {
@@ -178,7 +191,7 @@ export async function compareDrawing(projectFolder, html, { forReader = false } 
       reader.maskRows = masks.currentMasks(box, newStartLine, now, raw, identity);
     }
     changes.push({ ...reader,
-      ...safeBox, newStartLine, estimated: newStartLine !== startLine, now, lineNumbers,
+      ...safeBox, newStartLine, estimated: newStartLine !== startLine, now, lineNumbers, hiddenChangedLines,
       nowHidden: now.slice(0, box.visibleLineCount).some((line, i) => line !== files.get(file)[location.start + i]),
     });
   }
