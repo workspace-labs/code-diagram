@@ -150,7 +150,12 @@ test('the inventory stores path hashes, skips output and dependencies, reports o
   await write('saved.html', original);
   await write('notes.md', 'Some notes.');
   await write('binary.ts', Buffer.from([0, 1, 2]));
-  await symlink(path.join(project, 'mix.js'), path.join(project, 'link.js'));
+  try {
+    await symlink(path.join(project, 'mix.js'), path.join(project, 'link.js'));
+  } catch (error) {
+    if (!['EPERM', 'EACCES', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS'].includes(error.code)) throw error;
+    t.diagnostic('This system does not allow this test to create a file link, so the link case was not tried.');
+  }
   for (const dir of ['.git', 'node_modules', 'build', '.cache']) {
     await mkdir(path.join(project, dir));
     await write(dir + '/generated.js', 'output()');
@@ -161,12 +166,16 @@ test('the inventory stores path hashes, skips output and dependencies, reports o
   await rm(path.join(project, 'screen.html'));
   const secret = 'ghp_' + 'pretendCobalt12345678901234567890';
   await write(secret + '.js', 'mix()');
-  await write('<blue&gold>.js', 'paint()');
+  // Windows allows neither < nor > in a file name. There & still needs escaping.
+  const [oddName, oddNameHtml] = process.platform === 'win32'
+    ? ['&blue-gold.js', '&amp;blue-gold.js']
+    : ['<blue&gold>.js', '&lt;blue&amp;gold&gt;.js'];
+  await write(oddName, 'paint()');
   for (let i = 0; i < 21; i++) await write('z' + String(i).padStart(2, '0') + '.py', 'paint()');
   const report = ok('--check', project, base);
   const lines = report.split('\n');
   assert.equal(lines[0], '23 files are new since the drawing and on no page.');
-  assert.deepEqual(lines.slice(1, 3), ['<blue&gold>.js', '[name hidden]']);
+  assert.deepEqual(lines.slice(1, 3), [oddName, '[name hidden]']);
   assert.equal(lines.length, 23);
   assert.equal(lines.at(-2), 'And 3 more.');
   assert.equal(lines.at(-1), 'If a file matters, ask your agent: draw the diagram again.');
@@ -176,7 +185,7 @@ test('the inventory stores path hashes, skips output and dependencies, reports o
     const html = await readFile(path.join(path.dirname(marked), filename), 'utf8');
     assert.ok(!html.includes(secret));
     assert.ok(html.includes('23 files are new since the drawing and on no page. <span class="new-file-guidance">If a file matters, ask your agent: draw the diagram again.</span>'));
-    assert.match(html, /&lt;blue&amp;gold&gt;\.js<br>\[name hidden\]/u);
+    assert.ok(html.includes(oddNameHtml + '<br>[name hidden]'));
     assert.match(html, /And 3 more\./u);
     assert.equal(panel(html, 1), panel(original, 1));
     assert.equal(ok('--check', project, path.join(path.dirname(marked), filename)), report);

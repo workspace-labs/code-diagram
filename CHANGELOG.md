@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 — 2026-12-09
+
+- Three tests now also pass on Windows. One made a file link, which Windows allows only with administrator rights. There it now leaves out that case and says so. One used a file name with `<` and `>`, which Windows does not allow. There it uses a name with `&`. One measured a board at a window width where the Windows scrollbar left too little room. It now adds the scrollbar's width. The tool and its drawings are unchanged.
+
 ## 0.3.0 — 2026-12-09
 
 - The pen circles and numbers each changed box. A handwritten note on the board points to its boxes with a pen line. Open a box to see the exact changed line circled in its panel.

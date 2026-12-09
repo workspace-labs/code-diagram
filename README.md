@@ -10,7 +10,7 @@ Ask your AI agent to draw how a built project works. Open any card to read the e
 2. Find your agent’s personal skills folder in its instructions. For example, Codex uses `.codex/skills` in your home folder. Create the folder if needed.
 3. Beside this README, open `skills`. Copy the whole `code-diagram` folder into the agent’s skills folder. Open the copy and check that the version in `SKILL.md` under `metadata` matches the release you copied.
 
-Version 0.3.0 was tested in Chrome on a Mac. Other browsers, Windows, Linux and a real phone were not tried for this version. An earlier release was tried on one Windows computer with Node.js 26 and Microsoft Edge: it drew all seven pages for a small project, a fresh reader agreed with every card, the pages opened offline at desktop and phone widths, and the full test suite passed. One test was skipped there because that computer does not allow file links without administrator rights. Firefox and Safari have not been tried.
+Version 0.3.1 changes only three tests so that they also pass on Windows. Its drawing tool is the same as in 0.3.0, which was tested in Chrome on a Mac. Version 0.3.1 was tried on one Windows computer with Node.js 24, Chrome and Microsoft Edge: it drew, checked and marked a small project, a fresh reader agreed with the changed boxes, the pages opened offline in Edge at desktop and phone widths, and the full test suite passed in both browsers. One test was skipped and another left out one case, because that computer does not allow file links without administrator rights. Version 0.3.1 was not run on a Mac. Linux, a real phone, Firefox and Safari have not been tried.
 
 ## Ask for a diagram
 

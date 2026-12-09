@@ -171,14 +171,19 @@ test('dense nine-stage pen rings clear Changed badges without moving the lane bo
   const browser = await chromiumPage(process.env.BROWSER_BIN, path.join(dir, 'profile'));
   try {
     await browser.send('Emulation.setScriptExecutionDisabled', { value: true });
+    // A Mac's scrollbars float over the page. Windows keeps a gutter for them
+    // beside the diagram, about 15px. Widen the window by that gutter so the
+    // board gets the same room everywhere and stays the dense nine-stage board.
+    await browser.navigate(pathToFileURL(path.join(dir, 'compared.html')).href);
+    const gutter = await browser.read('(() => { const s = document.querySelector(".scrolling"); return s.offsetWidth - s.clientWidth; })()');
     for (const look of diagramLooks('compared.html')) {
       const marked = path.join(dir, look.filename);
       const reference = path.join(dir, 'without-pen-' + look.filename);
       await writeFile(reference, removeChangePen(await readFile(marked, 'utf8')));
       for (const width of [1096, 1650]) {
-        const where = look.filename + ' at ' + width + 'px';
+        const where = look.filename + ' at ' + width + 'px' + (gutter ? ' plus a ' + gutter + 'px scrollbar' : '');
         await browser.send('Emulation.setDeviceMetricsOverride', {
-          width, height: 982, deviceScaleFactor: 1, mobile: false,
+          width: width + gutter, height: 982, deviceScaleFactor: 1, mobile: false,
         });
         await browser.navigate(pathToFileURL(reference).href);
         const baseline = await browser.read('(' + inspectPenBoards + ')()');
