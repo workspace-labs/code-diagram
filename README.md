@@ -1,6 +1,6 @@
 # Code Diagram
 
-![code-diagram: click a card and see the real lines behind it. The picture shows the skill drawing its own code.](media/code-diagram-hero.png)
+![code-diagram: follow the pen and see what changed. A diagram of the skill's own code on black paper, with two changed boxes circled by an orange pen and a handwritten note beside them.](media/code-diagram-hero-v2.jpg)
 
 Ask your AI agent to draw how a built project works. Open any card to read the explanation and the real lines of code behind it. Finding bugs and testing security are outside this skill’s scope.
 
