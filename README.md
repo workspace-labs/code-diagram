@@ -30,6 +30,8 @@ Ask your agent to check your saved diagram. Open a changed box to see its earlie
 
 New in 0.3.0, the pen circles and numbers each changed box. A handwritten note points to the box, and the panel circles the exact line that changed. The last page, **Notes**, gathers the changes and links to their boxes.
 
+![Before and after: the same diagram and the same changed line, marked by version 0.2.0 with orange tags only, and by version 0.3.0 with the pen. The picture shows the skill drawing its own code.](media/code-diagram-before-after-0.3.0.png)
+
 From the installed skill folder, use the first command for a report and the second to save the four marked looks. Keep the four originals together, start from Dark Clean and choose a new output name. Replace the example paths with your own.
 
 ```sh
