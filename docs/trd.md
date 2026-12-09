@@ -1,5 +1,5 @@
 # TRD: code-diagram
-> v6 · Approved 2026-12-09
+> v7 · Approved 2026-12-09
 
 ## Work rules
 - None: personal project
@@ -9,7 +9,8 @@
   - Changed 2026-12-09: added for version 0.3.0: the pen is drawn with HTML and CSS only as well. Placing a note beside its box and drawing its line uses a browser feature that ties one thing's place to another's (CSS anchor positioning), found in recent browsers and tried in Chrome only. A browser without it, and any narrow window, shows the note under the board, tied by its numbers. JavaScript stays out, because a shared file on an iPhone runs none.
 
 ## Brain
-- Own drawing tool, because every diagram must look the same on every agent and a tool can refuse what is not true. The agent writes a plain list of parts, cards, files and lines. The tool checks that every named file and line exists, refuses a card with no file, copies the real lines from the file into each card's panel itself (the agent never types them), hides the letters of any key in those lines, and draws the HTML.
+- Own drawing tool, because every diagram must look the same on every agent and a tool can refuse what is not true. The agent writes a plain list of parts, cards, files and lines. The tool checks that every named file and line exists, refuses a card with no file, copies the real lines from the file into each card's panel itself (the agent never types them), hides recognized key and password values and values it finds for names the agent lists on the Keys page or in `privateNames`, and draws the HTML. The optional `privateNames` list takes setting names only, and an entry the tool cannot find as a setting name in the project stops the draw.
+  - Changed 2026-12-09: hides the letters of any key in those lines → hides recognized values and values it finds for listed names. The optional `privateNames` list holds setting names, and an entry the tool cannot find as a setting name stops the draw.
   - Changed 2026-12-07: the list also held wrong things → it holds parts, cards, files and lines only, because finding what was built wrong is parked (PRD v3).
 - Fresh-agent check, because the agent that drew a card remembers what it meant and agrees with itself. When the owner's tool can start a fresh copy of the agent, that copy opens every file and checks each card's words against it, and the card is marked "Checked". When it cannot, one agent still draws, every card is marked "File found only", and the first page and the agent in the chat both say that nobody checked the meaning.
 - Compare, then mark, because an owner must see where the code changed, not only that it changed. Every box in the diagram carries the lines it was drawn from and a fingerprint of them. The tool compares those with the project's files as they are now, so no saved code version is needed. The same lines found at other line numbers in the same file count as moved, and the box keeps its mark. Different lines make the box Changed: it loses its Checked mark until a fresh agent agrees again, and its panel shows the line as it was and as it is now. A file that is not there makes its boxes "File moved or gone", and the rest is still drawn. The diagram also carries fingerprints of the project's code file paths, never the names, so the tool can count files that are new since the drawing. A panel that no longer matches its own fingerprint means the diagram file was edited after it was drawn. When none of the files the diagram names are in the folder, it is a diagram of another project. The date line names the skill version. Reading and drawing everything again stays possible when the owner asks.
@@ -17,7 +18,8 @@
   - Changed 2026-12-08: Full redraw (the agent compares the date and the code version, says "This diagram is older than the code", and reads and draws everything again) → Compare, then mark, because eight gaps were confirmed in the full-redraw way (PRD v6, How it works today).
 
 ## Data storage
-- None, because the skill saves nothing of its own. The only thing written is the diagram file, on the owner's computer.
+- Each successful draw writes four HTML files on the owner's computer, one each for Dark Clean, Light Clean, Dark By hand and Light By hand. Marking changes and applying a fresh reader's agreements each write four new HTML files. The agent writes the card list as JSON outside the project and a result JSON file when it has a fresh reader's agreements to record. The HTML holds real lines of code that may contain names or other personal words. There is no database.
+  - Changed 2026-12-09: no storage except one diagram file → four local HTML files per draw, mark or apply, a card list JSON outside the project and a result JSON for fresh-reader agreements when available.
 
 ## Where it lives
 - Owner's computer, because the skill never sends the project's code anywhere. It runs inside the agent the owner already uses, on Windows, Mac or Linux, with nothing that works only on a Mac. It is tested on his Mac; on Windows and Linux it is tried by using it, and until someone has, the README says "tested on a Mac only". People install it from its GitHub repository. The diagram opens in a browser on a computer or a phone.

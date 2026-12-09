@@ -58,13 +58,33 @@ export function collectExpressionLiterals(text, start, remember, leadingSchemeLe
   }
 }
 
-export function collectLookupDefaults(text, keyNames, remember) {
-  const dot = /(?:process\.env|import\.meta\.env)\.([\w$]+)\s*(?:\|\||\?\?)\s*/gu;
-  const bracket = /(?:process\.env|import\.meta\.env|os\.environ)\[\s*(['"])([\w.-]+)\1\s*\]\s*(?:\|\||\?\?|or\b)\s*/gu;
-  const call = /(?:os\.getenv|os\.environ\.get|Deno\.env\.get)\(\s*(['"])([\w.-]+)\1\s*(?:,\s*|\)\s*(?:\|\||\?\?|or\b)\s*)/gu;
-  for (const regex of [dot, bracket, call]) {
+const jsEnv = String.raw`(?:process\.env|import\.meta\.env)`;
+const pythonOrJsDefault = String.raw`\s*(?:\|\||\?\?|or\b)\s*`;
+
+export function collectLookupDefaults(text, keyNames, remember, observeName) {
+  const dotName = observeName ? String.raw`[\p{L}\p{N}\p{M}_$]+` : String.raw`[\w$]+`;
+  const named = observeName ? String.raw`[\p{L}\p{N}\p{M}_.-]+` : String.raw`[\w.-]+`;
+  const quotedName = String.raw`(['"])(${named})\1`;
+  const callName = observeName
+    ? String.raw`(?:os\.getenv|os\.environ\.get|Deno\.env\.get|getenv)`
+    : String.raw`(?:os\.getenv|os\.environ\.get|Deno\.env\.get)`;
+  const callClosing = observeName ? String.raw`(?=\s*[,\)])` : '';
+  const lookups = [
+    [jsEnv + String.raw`\.(${dotName})`, String.raw`\s*(?:\|\||\?\?)\s*`, 1],
+    [String.raw`(?:${jsEnv}|os\.environ)\[\s*${quotedName}\s*\]`, pythonOrJsDefault, 2],
+    [String.raw`${callName}\(\s*${quotedName}${callClosing}`,
+      String.raw`\s*(?:,\s*|\)${pythonOrJsDefault})`, 2],
+  ];
+  for (const [reference, fallback, nameGroup] of lookups) {
+    const pattern = observeName ? String.raw`(?<![\w$.])${reference}(${fallback})?` : reference + fallback;
+    const regex = new RegExp(pattern, 'gu');
     for (const match of text.matchAll(regex)) {
-      if (keyNames.has(match.at(-1))) collectExpressionLiterals(text, match.index + match[0].length, remember);
+      const name = match[nameGroup];
+      if (observeName && !observeName(name, match.index)) continue;
+      const declared = keyNames.has(name) || (observeName && keyNames.has(name.split('.').at(-1)));
+      if (declared && (!observeName || match[nameGroup + 1] !== undefined)) {
+        collectExpressionLiterals(text, match.index + match[0].length, remember);
+      }
     }
   }
 }

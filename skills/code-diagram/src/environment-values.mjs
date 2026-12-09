@@ -14,7 +14,7 @@ export function authorizationSchemeLength(name, value) {
 
 // Keep the physical range of each declaration. A common value can be hidden
 // here without matching an unrelated use of the same word elsewhere.
-function collectAssignments(lines, remember) {
+export function collectEnvironmentAssignments(lines, remember) {
   const valueRanges = Array(lines.length).fill(null);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -80,7 +80,7 @@ export async function collectEnvironmentValues(projectFolder, remember) {
     if (entry.isDirectory()) continue;
     const source = await readSource(root, entry.name);
     if (source.problem) throw cannotRead();
-    files.set(entry.name, collectAssignments(source.lines, remember));
+    files.set(entry.name, collectEnvironmentAssignments(source.lines, remember));
   }
   return files;
 }

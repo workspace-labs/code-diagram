@@ -1,5 +1,5 @@
 # PRD: code-diagram
-> v9 · Approved 2026-12-09
+> v10 · Approved 2026-12-09
 
 ## What it is
 code-diagram is a public skill for AI agents. For a project that is already built, the agent reads the code and draws how the project works inside, as one scrolling HTML page: every part of the project on its own page, and the last page showing everything end to end. It also marks where the documents disagree with the code, and where something was built wrong, with the evidence and how to fix it.
@@ -116,11 +116,13 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 - It is not a full security test. It looks for the four things in M6, and the diagram says so in one line, so nobody reads "no red" as "safe".
   - Changed 2026-12-07: it looks for the four things in M6 → it does not look for what is wrong at all. It shows how the project works, and the diagram says so in one line, so nobody reads a diagram as "safe".
 - It does not draw a project that is not built. No code, no diagram.
-- It never shows a secret: only a key's name and where it lives, never its letters.
+- The tool hides recognized key and password values, along with values it finds for names the agent lists on the Keys page or supplies early in `privateNames`. Read the panels before sharing, because values under unlisted names or written in unfamiliar ways can still show.
+  - Changed 2026-12-09: It never shows a secret: only a key's name and where it lives, never its letters. → The tool hides recognized values and values it finds for listed names. Read the panels before sharing.
 - It never draws a guess.
 - It never says a changed line is wrong. Orange means different from when it was drawn, nothing more.
 - The pen never moves or resizes a board, never covers a box's words, and never moves by itself.
-- It never sends the project's code anywhere. It reads on the owner's computer and makes a file on the owner's computer.
+- It never sends the project's code anywhere. It reads on the owner's computer and writes four HTML files there.
+  - Changed 2026-12-09: makes a file on the owner's computer → writes four HTML files on the owner's computer, one for each look.
 
 ## Later
 - Arabic, for the HTML: plain words in Arabic, names from the screen and the code in English. The agent then asks "Arabic or English?".
@@ -162,7 +164,8 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 - **It draws the made-up clinic truthfully**: the first page shows the parts the clinic really has, and says plainly which parts it does not have.
 - **The cards tell the truth**: any five cards, opened, lead to a file that exists and does what the card says.
 - **It catches a planted wrong**: a made-up key put into a copy of the clinic's frontend gets ATTENTION with the file and the line, and its letters stay hidden.
-  - Changed 2026-12-07: this check → removed, parked with M6. A key's letters still stay hidden in the real lines a panel shows.
+  - Changed 2026-12-07: this check → removed, parked with M6. The tool hides recognized key and password values in the real lines a panel shows.
+  - Changed 2026-12-09: A key's letters still stay hidden in the real lines a panel shows. → The tool hides recognized key and password values in the real lines a panel shows.
 - **A clean project stays clean**: no wrong things means no red and no second page.
   - Changed 2026-12-07: this check → removed, parked with M6.
 - **You point, the agent finds**: the owner points at one card and says "something is wrong here", and the agent opens the right file the first time.

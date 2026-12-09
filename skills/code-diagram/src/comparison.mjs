@@ -3,7 +3,8 @@ import { realpath } from 'node:fs/promises';
 import { assertDrawingIntact } from './drawing-integrity.mjs';
 import { removeChangePenPanel } from './change-pen-panel.mjs';
 import { guidanceLines, newFileGuidance } from './comparison-guidance.mjs';
-import { newFileReport, noInventory } from './code-inventory.mjs';
+import { codePaths, newFileReport, noInventory } from './code-inventory.mjs';
+import { readPrivateNames } from './key-names.mjs';
 import { createRedactor } from './redact-part.mjs';
 import { savedMasks } from './comparison-masks.mjs';
 import { directoryIdentity, readSource } from './project-source.mjs';
@@ -113,9 +114,10 @@ export async function compareDrawing(projectFolder, html, { forReader = false } 
     return { changes: [], legacy: true, message };
   }
 
-  let record;
+  let record, privateNames;
   try {
     record = JSON.parse(decode(found[1]));
+    privateNames = readPrivateNames(record);
   } catch {
     throw unreadable();
   }
@@ -132,7 +134,10 @@ export async function compareDrawing(projectFolder, html, { forReader = false } 
   }
   if (boxes.length && !files.size) return { refused: true, message: 'This is a diagram of another project.' };
 
-  const redactor = await createRedactor(projectFolder, { pages: { keys: record.keys.map(title => ({ key: { title } })) } });
+  const redactor = await createRedactor(projectFolder, {
+    privateNames, pages: { keys: record.keys.map(title => ({ key: { title } })) },
+  });
+  const projectPaths = privateNames?.length ? await codePaths(root, redactor.observeSettings) : undefined;
   for (const [file, lines] of files) redactor.observe(lines.join('\n'), file);
 
   const identity = forReader ? await directoryIdentity(root) : undefined;
@@ -215,7 +220,7 @@ export async function compareDrawing(projectFolder, html, { forReader = false } 
       throw new Refusal('This drawing now contains words the project identifies as secret. Draw a fresh diagram before sharing it.');
     }
   }
-  const newFiles = await newFileReport(root, record.pathFingerprints, redactor, masks.hideName);
+  const newFiles = await newFileReport(root, record.pathFingerprints, redactor, masks.hideName, projectPaths);
   const notice = masks.notice;
   const message = comparisonMessage(changes, moved, lost, newFiles, notice);
   return { changes, moved, lost, newFiles, notice, message, keepDate: Boolean(record.recheckedMasks), legacy: false, assertSafeForOutput };

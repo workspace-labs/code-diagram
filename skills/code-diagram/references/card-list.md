@@ -2,6 +2,24 @@
 
 Save a UTF-8 JSON object with a `project` name. Use `overview` for “What this project has”, or `part` for a single part. After the owner approves the overview, keep it and add `pages` to draw one scrolling file.
 
+## Contents
+
+- [What this project has](#what-this-project-has)
+- [One part](#one-part)
+- [The scrolling list](#the-scrolling-list)
+  - [Frontend](#frontend)
+  - [Backend](#backend)
+  - [API](#api)
+  - [Database](#database)
+  - [Keys and secrets](#keys-and-secrets)
+  - [Part board choices](#part-board-choices)
+  - [End to end](#end-to-end)
+  - [Readable sizes](#readable-sizes)
+- [Open a part deeper](#open-a-part-deeper)
+- [Source evidence for all formats](#source-evidence-for-all-formats)
+- [The fresh reader's result](#the-fresh-readers-result)
+- [Checking changed boxes again](#checking-changed-boxes-again)
+
 ## What this project has
 
 List each of the five titles exactly once. The tool displays them in the order below, even if the list arrives in another order. Replace the sample description, file and line numbers with evidence from the project.
@@ -29,6 +47,8 @@ List each of the five titles exactly once. The tool displays them in the order b
 ```
 
 For a found part, give one plain sentence about what the cited lines do in this project. The tool reads those lines and creates the panel. For a missing part, supply only its title and status. The tool writes the absence sentence and draws a faded card with no link. Other part names, duplicate or omitted parts, and found cards without valid evidence produce numbered reasons.
+
+Before drawing, put any setting names you judged private during the first read in the optional top-level `privateNames` array, for example `"privateNames": ["ordinarySetting"]`. Use up to 30 unique names with the [Keys and secrets title syntax](#keys-and-secrets). Never put the value in the list. This field works with overview, part and scrolling lists, and combines with the names in `pages.keys`.
 
 ## One part
 

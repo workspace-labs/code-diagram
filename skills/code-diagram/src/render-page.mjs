@@ -173,7 +173,7 @@ function scrollingSections(part, pages, overview, panels, checks, hand, record) 
   }).join('\n');
 }
 
-export async function renderPage({ project, part, pages, maskRows, pathFingerprints }, version, agreed = [], look = {}) {
+export async function renderPage({ project, part, pages, privateNames, maskRows, pathFingerprints }, version, agreed = [], look = {}) {
   const hand = look.style === 'by-hand';
   const classes = [look.colour === 'light' && 'light', hand && 'by-hand'].filter(Boolean).join(' ');
   const checks = makeCardChecks(agreed);
@@ -226,8 +226,11 @@ export async function renderPage({ project, part, pages, maskRows, pathFingerpri
   const content = pages ? scrollingSections(part, pages, cards, panels, checks, hand, record) : `<h2>${text(part.name)}</h2>
     ${hint ? `<p class="hint">${hint}</p>` : ''}
     ${cards}`;
-  const comparison = { skillVersion, pathFingerprints, pages: [...pageBoxes], keys: (pages?.keys ?? []).map(row => row.key.title), tails,
+  const pageKeyNames = (pages?.keys ?? []).map(row => row.key.title);
+  const keys = privateNames === undefined ? pageKeyNames : [...new Set([...pageKeyNames, ...privateNames])];
+  const comparison = { skillVersion, pathFingerprints, pages: [...pageBoxes], keys, tails,
     masks: Array.from(usedMasks, ([file, rows]) => [file, [...rows]]) };
+  if (privateNames?.length) comparison.privateNames = privateNames;
   const styles = ['scrolling.css', 'page-shapes.css'];
   if (pages?.frontend) styles.push('frontend.css');
   if (pages?.backend) styles.push('backend.css');

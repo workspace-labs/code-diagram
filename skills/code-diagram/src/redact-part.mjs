@@ -1,8 +1,10 @@
 import { bindHiddenEvidence } from './card-checks.mjs';
 import { collectExpressionLiterals, collectLookupDefaults } from './declared-key-values.mjs';
-import { authorizationSchemeLength, collectEnvironmentValues } from './environment-values.mjs';
+import { authorizationSchemeLength, collectEnvironmentAssignments, collectEnvironmentValues } from './environment-values.mjs';
+import { trackPrivateNames } from './key-names.mjs';
 import { maskShape, privateSpellings } from './mask-shape.mjs';
 import { Refusal } from './refusal.mjs';
+import { quotedLiteral, settingContext, yamlBlock } from './setting-context.mjs';
 
 const marker = '[hidden]';
 const insideTextLength = 16;
@@ -28,50 +30,16 @@ function looksLikeEnvironmentSecret(value) {
     /\p{N}/u.test(value) && Number.isNaN(Number(value));
 }
 
-const assignment = /(?<![\w$.-])([\w$.-]+)["']?(?:\s*\])?[ \t]*(?::[ \t]*(?:string|String|str)(?=[ \t]*=))?[ \t]*(?::=|=>|=(?!=|>)|:(?!=))[ \t]*/gu;
+const assignmentTail = String.raw`["']?(?:\s*\])?[ \t]*(?::[ \t]*(?:string|String|str)(?=[ \t]*=))?[ \t]*(?::=|=>|=(?!=|>)|:(?!=))[ \t]*`;
+const assignment = new RegExp(String.raw`(?<![\w$.-])([\w$.-]+)` + assignmentTail, 'gu');
+const privateAssignment = new RegExp(String.raw`(?<![\p{L}\p{N}\p{M}_$.-])([\p{L}\p{N}\p{M}_$.-]+)` + assignmentTail, 'gu');
+const dotenvFile = /(?:^|\/)\.env(?:\.[^/]+)?$/u;
 const keyShapes = [
   /(?:github_pat_|gh[pousr]_|glpat-|(?<![\p{L}\p{N}_])sk[-_](?:live_|test_)?|rk_(?:live|test)_|xox[baprs]-|npm_|pypi-|AIza)[A-Za-z0-9_-]{8,}/gu,
   /(?:AKIA|ASIA)[A-Z0-9]{16}/gu,
   /eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/gu,
   /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{16,}/gu,
 ];
-
-function quotedValue(text, start, yaml) {
-  const quote = text[start];
-  const triple = !yaml && quote !== '`' && text.startsWith(quote.repeat(3), start);
-  const delimiter = triple ? quote.repeat(3) : quote;
-  let end = start + delimiter.length;
-  while (end < text.length) {
-    if (yaml && quote === "'" && text.startsWith("''", end)) {
-      end += 2;
-      continue;
-    }
-    if (text.startsWith(delimiter, end)) break;
-    end += text[end] === '\\' ? 2 : 1;
-  }
-  return text.slice(start + delimiter.length, end);
-}
-
-// YAML literal and folded block scalars run to the next unindented property.
-function blockValue(text, keyStart, valueStart) {
-  const headerEnd = text.indexOf('\n', valueStart);
-  const header = text.slice(valueStart, headerEnd < 0 ? text.length : headerEnd);
-  if (!/^[>|][1-9+-]{0,2}[ \t]*(?:#.*)?$/u.test(header)) return;
-  if (headerEnd < 0) return [];
-  const keyLineStart = text.lastIndexOf('\n', keyStart - 1) + 1;
-  const indent = text.slice(keyLineStart, keyStart).match(/^[ \t]*/u)[0].length;
-  const lines = [];
-  let pos = headerEnd + 1;
-  while (pos < text.length) {
-    const newline = text.indexOf('\n', pos);
-    const line = text.slice(pos, newline < 0 ? text.length : newline);
-    if (line.trim() && line.length - line.trimStart().length <= indent) break;
-    lines.push(line.trimStart());
-    if (newline < 0) break;
-    pos = newline + 1;
-  }
-  return lines;
-}
 
 function plainSetting(text, keyStart, start, file) {
   if (!/\.(?:ya?ml|ini|conf|cfg|properties)$/iu.test(file)) return;
@@ -86,17 +54,30 @@ function plainSetting(text, keyStart, start, file) {
   return value.split(comment, 1)[0].trimEnd();
 }
 
-function collectNamedValues(text, remember, file, keyNames) {
+function collectNamedValues(text, remember, file, keyNames, evidence, onlyDeclared = false) {
   const yaml = /\.ya?ml$/iu.test(file);
   const code = /\.(?:[cm]?[jt]sx?|py|json5?)$/iu.test(file);
-  const dotenv = /(?:^|\/)\.env(?:\.[^/]+)?$/u.test(file);
-  if (code && keyNames.size) collectLookupDefaults(text, keyNames, remember);
-  for (const match of text.matchAll(assignment)) {
+  const dotenv = dotenvFile.test(file);
+  const context = evidence && settingContext(text, file, evidence.value);
+  if ((code || context) && keyNames.size) {
+    const observeLookup = context && ((name, index) => {
+      if (!context.isCode(index)) return false;
+      evidence.name(name);
+      return true;
+    });
+    collectLookupDefaults(text, keyNames, remember, observeLookup);
+  }
+  for (const match of text.matchAll(context ? privateAssignment : assignment)) {
     const name = match[1];
+    if (context && !context.isAssignment(match)) continue;
+    if (name === 'key' && isTagAttribute(text, match.index)) continue;
+    evidence?.name(name);
     const declared = keyNames.has(name) || keyNames.has(name.split('.').at(-1));
-    if (!isCredentialName(name) && !declared) continue;
-    if (match[1] === 'key' && isTagAttribute(text, match.index)) continue;
     let start = match.index + match[0].length;
+    if (!declared && (onlyDeclared || !isCredentialName(name))) {
+      if (evidence) evidence.value(plainSetting(text, match.index, start, file));
+      continue;
+    }
     // An empty dotenv declaration ends here. Code assignments can continue on the next line.
     if (dotenv && (text[start] === '\r' || text[start] === '\n' || text[start] === '#')) {
       const rowStart = text.lastIndexOf('\n', match.index - 1) + 1;
@@ -104,7 +85,7 @@ function collectNamedValues(text, remember, file, keyNames) {
     }
     while (start < text.length && /\s/u.test(text[start])) start++;
     if (['"', "'", '`'].includes(text[start])) {
-      const literal = quotedValue(text, start, yaml);
+      const { value: literal } = quotedLiteral(text, start, yaml);
       const schemeLength = authorizationSchemeLength(name, literal);
       if (code && (declared || schemeLength)) {
         collectExpressionLiterals(text, start, remember, schemeLength);
@@ -120,7 +101,7 @@ function collectNamedValues(text, remember, file, keyNames) {
     }
     if (declared && code) collectExpressionLiterals(text, start, remember);
     if (text[start] === '|' || text[start] === '>') {
-      const lines = blockValue(text, match.index, start);
+      const lines = yamlBlock(text, match.index, start)?.lines;
       if (lines) {
         remember(lines.join('\n'));
         if (text[start] === '>') remember(lines.join(' '));
@@ -159,9 +140,12 @@ function isTagAttribute(text, index) {
 }
 
 export async function createRedactor(projectFolder, list) {
-  // A Keys page identifies settings that are private even under an ordinary
-  // name. Learn their values across the same source set as recognized secrets.
-  const keyNames = new Set();
+  // The first read and the Keys page can both identify private settings.
+  // Learn their values across the same source set as recognized secrets.
+  const privateNames = list?.privateNames ?? [];
+  const evidence = privateNames.length ? trackPrivateNames(privateNames) : undefined;
+  const earlyNames = new Set(privateNames);
+  const keyNames = new Set(earlyNames);
   if (Array.isArray(list?.pages?.keys)) {
     for (const row of list.pages.keys) {
       if (typeof row?.key?.title === 'string') keyNames.add(row.key.title);
@@ -223,7 +207,7 @@ export async function createRedactor(projectFolder, list) {
   }
 
   function learn(text, file) {
-    collectNamedValues(text, remember, file, keyNames);
+    collectNamedValues(text, remember, file, keyNames, file ? evidence : undefined);
     learnKeyShapes(text);
     for (const match of text.matchAll(/-----BEGIN [^-]*PRIVATE KEY-----([\s\S]*?)-----END [^-]*PRIVATE KEY-----/gu)) {
       remember(match[1]);
@@ -231,17 +215,35 @@ export async function createRedactor(projectFolder, list) {
   }
 
   function observe(text, file = '') {
-    learn(text, file);
+    if (evidence && dotenvFile.test(file)) {
+      if (!environments.has(file)) {
+        environments.set(file, collectEnvironmentAssignments(text.split('\n'), learnEnvironment));
+      }
+      learnKeyShapes(text);
+    } else learn(text, file);
     if (file) observedFiles.add(file);
   }
 
-  const environments = await collectEnvironmentValues(projectFolder, (name, value) => {
-    if (isCredentialName(name) || keyNames.has(name)) {
+  function learnEnvironment(name, value, onlyEarly = false) {
+    evidence?.name(name);
+    evidence?.value(value);
+    const names = onlyEarly ? earlyNames : keyNames;
+    const declared = names.has(name) || (evidence && names.has(name.split('.').at(-1)));
+    if (declared || (!onlyEarly && isCredentialName(name))) {
       const header = /^(?:Basic|Bearer)[ \t]+(\S+)$/iu.exec(value);
       if (header) remember(header[1]);
       else remember(value, authorizationSchemeLength(name, value));
-    } else if (looksLikeEnvironmentSecret(value)) remember(value);
-  });
+    } else if (!onlyEarly && looksLikeEnvironmentSecret(value)) remember(value);
+  }
+  const environments = await collectEnvironmentValues(projectFolder, learnEnvironment);
+  function observeSettings(text, file) {
+    if (dotenvFile.test(file)) {
+      if (!environments.has(file)) {
+        collectEnvironmentAssignments(text.split('\n'), (name, value) => learnEnvironment(name, value, true));
+      }
+    } else collectNamedValues(text, remember, file, earlyNames, evidence, true);
+  }
+  for (const name of privateNames) learnKeyShapes(name);
   const fields = [list?.project, list?.part?.name];
   for (const cards of [list?.part?.cards, list?.overview?.cards]) {
     if (!Array.isArray(cards)) continue;
@@ -367,7 +369,8 @@ export async function createRedactor(projectFolder, list) {
     return keyShapes.some(shape => file.search(shape) !== -1);
   }
 
-  return { observe, remember, hide, unsafeDisplayPath, redactPart, redactProof, maskRows };
+  return { observe, observeSettings, remember, hide, unsafeDisplayPath, redactPart, redactProof, maskRows,
+    validatePrivateNames: () => evidence?.validate(hide) };
 }
 
 function isWholeValue(text, start, end) {

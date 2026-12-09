@@ -10,7 +10,7 @@ Ask your AI agent to draw how a built project works. Open any card to read the e
 2. Find your agent’s personal skills folder in its instructions. For example, Codex uses `.codex/skills` in your home folder. Create the folder if needed.
 3. Beside this README, open `skills`. Copy the whole `code-diagram` folder into the agent’s skills folder. Open the copy and check that the version in `SKILL.md` under `metadata` matches the release you copied.
 
-Version 0.3.1 changes only three tests so that they also pass on Windows. Its drawing tool is the same as in 0.3.0, which was tested in Chrome on a Mac. Version 0.3.1 was tried on one Windows computer with Node.js 24, Chrome and Microsoft Edge: it drew, checked and marked a small project, a fresh reader agreed with the changed boxes, the pages opened offline in Edge at desktop and phone widths, and the full test suite passed in both browsers. One test was skipped and another left out one case, because that computer does not allow file links without administrator rights. On a Mac, all 239 tests also pass in Chrome. Linux, a real phone, Firefox and Safari have not been tried.
+All 249 tests for 0.4.0 passed in Chrome on a Mac. A fresh agent drew all seven pages for a small made-up project, a separate fresh reader agreed with all 33 cards, and all four looks opened offline. Windows was tried for 0.3.1 only, on one computer with Node.js 24, Chrome and Microsoft Edge. The tool drew, checked and marked a small project, a fresh reader agreed with the changed boxes, and the pages opened offline in Edge at desktop and phone widths. The suite had zero failures in both browsers. One test was skipped and another left out one case, because that computer does not allow file links without administrator rights. On a Mac, all 239 tests for 0.3.1 passed in Chrome. Linux, a real phone, Firefox and Safari have not been tried.
 
 ## Ask for a diagram
 
@@ -22,7 +22,7 @@ Select a card to see its file and numbered lines. **FILE FOUND ONLY** means the 
 
 The date, saved code version when available, and note about unsaved changes identify the copy read. On **End to end**, choose a journey, **Everything**, or **Where it stops**. Ask the agent to open a part deeper to see its functions.
 
-**Before sharing**, read the panels. They contain your code and may contain personal details. The tool masks recognized keys and passwords. Values under ordinary names or built in unfamiliar ways can escape detection. Share only with people who may see the code.
+**Before sharing**, read the panels. They contain your code and may contain personal details. The tool masks recognized keys and passwords and values it finds for names listed in `privateNames`. Values under ordinary names or built in unfamiliar ways can escape detection. Share only with people who may see the code.
 
 ## When the code changes
 
@@ -47,7 +47,7 @@ To report a security problem privately, open this repository on GitHub and use *
 
 Mohammad decides whether to go back if an example fails, a card is untrue, a key is exposed or a project changes. He marks the affected release **bad** at the top of the README and in its release notes, names the version to install and says what affected users should do. Each release keeps its contents. A fix gets a new number.
 
-Move your installed `code-diagram` folder outside the agent’s skills folder. Open the earlier numbered release named in the notice and repeat the install steps with its copy. Diagrams from either version still open in a browser.
+Move your installed `code-diagram` folder outside the agent’s skills folder. Open the earlier numbered release named in the notice (0.3.1 when going back from 0.4.0) and repeat the install steps with its copy. Diagrams from either version still open in a browser.
 
 ## Release checks and licences
 

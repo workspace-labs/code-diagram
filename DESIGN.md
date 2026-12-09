@@ -1,5 +1,5 @@
 # DESIGN.md: code-diagram
-> v7 · Approved 2026-12-09
+> v8 · Approved 2026-12-09
 
 ## The feel
 A control room: quiet, near-black or plain daylight, with colour only where it means something. One look, called Control room, in two colours (Dark and Light) and two styles (Clean and By hand). No other look ships with the skill.
@@ -60,7 +60,8 @@ The pen writes in Patrick Hand in every look, Clean as well: 17 px on a board, 1
   - Added 2026-12-09 for version 0.3.0 (PRD M15 to M18), as in the sample he approved (`html-tries/try-18-teacher-pen/` in the idea folder), built on his first pen sample (`html-tries/try-16-teacher-marks/`).
 - **Question:** a six-sided box with the question and the limit under it.
 - **Stop:** a pill with an Error edge, where a request ends early.
-- **Click panel:** opens under the title bar, never on top of it, when a card is clicked. It shows the mark, the name, the file, what the agent says the code does, and under that the real lines copied from the file by the tool, with their line numbers. A key's letters are always hidden.
+- **Click panel:** opens under the title bar, never on top of it, when a card is clicked. It shows the mark, the name, the file, what the agent says the code does, and under that the real lines copied from the file by the tool, with their line numbers. The tool hides key and password values it recognizes in those lines.
+  - Changed 2026-12-09: A key's letters are always hidden. → The tool hides key and password values it recognizes in those lines.
 - **Count strip:** at the top of the diagram: how many cards, how many a fresh agent checked, and the line that an AI agent drew it and it can be wrong.
 - **Input:** None: the diagram has nothing to type into.
 - **Error message:** None: the diagram shows how the project works and marks nothing as wrong.

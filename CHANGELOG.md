@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — 2026-12-09
+
+- Before the first page, the agent can list private setting names in `privateNames`. This lets the tool hide their values even when the names look ordinary. Give only the names. A name the tool cannot find in the project or a private value pasted into the list stops the draw.
+- The instructions explain that some private values can escape masking. Read the panels before sharing. Drawing, marking, or applying a fresh reader's checks each saves four HTML files. The agent saves the card list and, when there is a fresh reader, the result file.
+- The card-list reference has a contents list.
+- Card lists from 0.3.1 and earlier still draw, and older diagrams still open. Diagrams from 0.2.0 through 0.3.1 can still be checked and marked. Draw a diagram from before 0.2.0 again once to use comparison.
+
 ## 0.3.1 — 2026-12-09
 
 - Three tests now also pass on Windows. One made a file link, which Windows allows only with administrator rights. There it now leaves out that case and says so. One used a file name with `<` and `>`, which Windows does not allow. There it uses a name with `&`. One measured a board at a window width where the Windows scrollbar left too little room. It now adds the scrollbar's width. The tool and its drawings are unchanged.

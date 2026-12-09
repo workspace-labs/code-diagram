@@ -10,6 +10,7 @@ import { prepareFrontend } from './frontend.mjs';
 import { prepareBackend } from './backend.mjs';
 import { prepareDeeper } from './deeper.mjs';
 import { prepareEndToEnd, resolveEndToEnd } from './end-model.mjs';
+import { isKeyName, keyNameLimit } from './key-names.mjs';
 
 const partNames = { frontend: 'Frontend', backend: 'Backend', api: 'API', database: 'Database', keys: 'Keys and secrets' };
 
@@ -100,7 +101,7 @@ export function preparePages(list) {
     const data = fields(value, ['proof', 'key', 'location', 'uses'], label);
     const row = { proof: proof(data.proof, label) };
     for (const name of ['key', 'location', 'uses']) row[name] = box(data[name], row.proof, label + ' ' + name);
-    if (!/^[\p{L}_][\p{L}\p{N}_.-]*$/u.test(row.key.title)) {
+    if (!isKeyName(row.key.title)) {
       problems.push(`${label}: give only the key's name in its title.`);
     }
     return row;
@@ -168,7 +169,7 @@ export function preparePages(list) {
     }
     if (name === 'database') pages.database = database(input.database);
     if (name === 'keys') {
-      pages.keys = rows(input.keys, 1, 30, 'Keys').map(keyRow);
+      pages.keys = rows(input.keys, 1, keyNameLimit, 'Keys').map(keyRow);
       // Two services can give different keys the same name. Distinguish their
       // declaration locations, without including either name in a refusal.
       const names = pages.keys.map(row => {

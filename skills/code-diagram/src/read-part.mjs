@@ -140,6 +140,7 @@ export async function readPart(projectDir, list, redactor, details) {
     sources.set(card.file, source);
     if (source.lines && redactor) redactor.observe(source.lines.join('\n'), card.file);
   }
+  redactor?.validatePrivateNames?.();
   const hide = value => redactor ? redactor.hide(value) : value;
   for (const { card, overview: firstPage, index, proofLabel } of entries) {
     const label = proofLabel ?? (firstPage ? overviewLabel(card, index + 1) : cardLabel(card, index + 1, hide));
