@@ -44,6 +44,20 @@ export function acceptedBaseline(original, accepted) {
       record.recheckedMasks[box.number] = box.maskRows;
       const tail = box.now.slice(box.visibleLineCount);
       if (tail.length) record.tails[box.number] = tail;
+      // The agreed lines are the new baseline. Whether they now stand twice in
+      // their file decides whether a later copy can prove a move.
+      if (Array.isArray(record.copies)) {
+        record.copies = record.copies.filter(n => n !== box.number);
+        if (box.repeatedNow) record.copies.push(box.number);
+      }
+      // The agreed lines' letters, when they hold hidden values: in the folder
+      // they were read in they prove a later move; elsewhere nothing can.
+      if (record.letters) delete record.letters[box.number];
+      if (box.lettersNow !== undefined) {
+        record.letters ??= {};
+        record.letters[box.number] = box.lettersNow;
+        if (box.lettersNow && box.folder && !record.folder) record.folder = box.folder;
+      }
     }
     if (risks.size) record.pastMaskRisks = [...risks.values()];
     return open + text(JSON.stringify(record)) + close;

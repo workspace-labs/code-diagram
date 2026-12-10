@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { graphBadgeStyles } from './graph-badge-styles.mjs';
 import { sealDrawing, unsealMarkedDrawing } from './drawing-integrity.mjs';
 import { checkMark, checkNote, checkStrip } from './check-drawing.mjs';
-import { guidanceLines, hasNewFiles, newFileGuidance, panelGuidance } from './comparison-guidance.mjs';
+import { guidanceLines, hasNewFiles, newFileGuidance, noteSentence, panelGuidance, unverifiedLine } from './comparison-guidance.mjs';
 import { addChangePen, removeChangePen } from './change-pen.mjs';
 import { addChangePenDetails, removeChangePenDetails } from './change-pen-details.mjs';
+import { connectionLines } from './connection-comparison.mjs';
 
 const styles = readFileSync(new URL('./marked-drawing.css', import.meta.url), 'utf8');
 const legend = '<li class="changed-key"><i aria-hidden="true"></i>Changed since the drawing</li>';
@@ -70,13 +71,17 @@ function markPanel(panel, change) {
   const start = change.newStartLine ?? change.startLine;
   const delta = start - change.startLine;
   const differences = new Set(change.lineNumbers);
-  const pairs = change.lineNumbers.map(n => {
+  // A range fingerprint cannot identify an individual changed line or word.
+  const notes = change.note ? ['<p class="change-note">' + text(noteSentence[change.note]) + '</p>'] : [];
+  const pairs = notes.concat(change.lineNumbers.map(n => {
     const i = n - start;
     return '<p class="file">Line ' + n + '</p><pre tabindex="0" aria-label="The line before and now">' +
       sourceRow('was', text(change.was[i])) + '\n' + sourceRow('now', text(change.now[i]), true) + '</pre>';
-  });
+  }));
   const locationNote = change.estimated ? 'Compared at a possible new location.' : 'Compared at the saved line numbers.';
-  const block = '<section class="what-changed"><h3>What changed</h3><p>' + locationNote + '</p>' + pairs.join('') + '</section>';
+  // A guard comparison names a region, not a changed source line.
+  const location = change.note === 'head' || change.note === 'boundary' ? '' : '<p>' + locationNote + '</p>';
+  const block = '<section class="what-changed"><h3>What changed</h3>' + location + pairs.join('') + '</section>';
   const note = change.checked
     ? 'A fresh agent agreed with this box before the change. Nobody has read it since.'
     : 'Nobody checked the words above before the change. Nobody has read the changed lines since.';
@@ -90,7 +95,7 @@ function markPanel(panel, change) {
         '<!--previously-' + (hidden ? 'hidden' : 'clear') + '--></p>';
     });
   return currentExcerpt.replace(' tabindex="-1"', ' data-before="' + (change.checked ? 'checked' : 'found-only') + '" tabindex="-1"')
-    .replace(markPattern, guidePanel(changedPanelMark, 'changed'))
+    .replace(markPattern, guidePanel(changedPanelMark, change.endMoved ? 'function' : 'changed'))
     .replace('<section><h3>The real lines</h3>', () => block + '<section><h3>The real lines, as they are now</h3>')
     .replace(/<p class="check-note">[^<]*<\/p>/u, '<p class="check-note">' + note + '</p>');
 }
@@ -132,7 +137,20 @@ function markLegends(html) {
   });
 }
 
-function markStrip(html, changes, lost, newFiles, notice, guidance) {
+export function arrowParagraph(arrows) {
+  const lines = arrows ? connectionLines(arrows) : [];
+  return lines.length ? '<p class="changed-arrows">' + lines.map(text).join('<br>') + '</p>' : '';
+}
+
+// The strip notes that have no panel of their own. Every look of one marked set
+// must carry the same notes as the current comparison.
+export const stripNotesPattern = /<p class="(?:changed-arrows|unchecked-functions)">[\s\S]*?<\/p>/gu;
+export function stripNotes(html) {
+  const strip = html.match(stripPattern)?.[0] ?? '';
+  return (strip.match(stripNotesPattern) ?? []).join('');
+}
+
+function markStrip(html, changes, lost, newFiles, notice, guidance, arrows, unverified) {
   const main = html.slice(0, html.indexOf('</main>'));
   const primary = new Set(Array.from(main.matchAll(/\bid="((?:end-)?card-\d+)"/gu), m => m[1]));
   function boxLinks(boxes, caption) {
@@ -166,30 +184,41 @@ function markStrip(html, changes, lost, newFiles, notice, guidance) {
       const list = '<p class="new-files">' + lines.join('<br>') + '</p>';
       strip = strip.replace('</div>', () => list + '</div>');
     }
+    // An arrow has no panel to mark. Its change is listed in the strip instead.
+    const arrowNote = arrowParagraph(arrows);
+    if (arrowNote) strip = strip.replace('</div>', () => arrowNote + '</div>');
+    // Every look names the boxes whose evidence could not be fully checked.
+    if (unverified.length) {
+      const note = boxLinks(unverified, text(unverifiedLine(unverified))).replace('<p>', '<p class="unchecked-functions">');
+      strip = strip.replace('</div>', () => note + '</div>');
+    }
     if (notice) strip = strip.replace('</div>', () => '<p class="privacy-note">' + text(notice) + '</p></div>');
     return guidance.length ? strip + '<section class="comparison-guidance"><h2>What to do now</h2>' +
       guidance.map(line => '<p>' + line + '</p>').join('') + '</section>' : strip;
   });
 }
 
-export function markDrawing(html, changes, comparedDate, { moved = [], lost = [], newFiles = [], notice = '', keepDate = false } = {}) {
-  if (!changes.length && !moved.length && !lost.length && !newFiles.length && !keepDate) return html;
+export function markDrawing(html, changes, comparedDate, { moved = [], lost = [], newFiles = [], notice = '', keepDate = false, arrows, unverified = [] } = {}) {
+  const arrowCount = arrows ? arrows.changed.length + arrows.lost.length + arrows.unsaved + (arrows.unverified?.length ?? 0) : 0;
+  if (!changes.length && !moved.length && !lost.length && !newFiles.length && !keepDate && !arrowCount && !unverified.length) return html;
   const byNumber = boxes => new Map(boxes.map(box => [box.number, box]));
   const differences = byNumber(changes);
   const missing = byNumber(lost);
   const relocated = byNumber(moved);
+  const unchecked = byNumber(unverified.filter(box => box.ordinary));
   let marked = markLegends(markAnchors(html, byNumber([...changes, ...lost]), missing, relocated));
   marked = marked.replace(panelPattern, (panel, n) => {
     const id = Number(n);
     if (differences.has(id)) return markPanel(panel, differences.get(id));
     if (missing.has(id)) return lostPanel(panel, missing.get(id));
+    if (unchecked.has(id)) return panel.replace(markPattern, mark => guidePanel(mark, 'unverified'));
     if (!relocated.has(id)) return panel;
     return relocatePanel(panel, relocated.get(id)).replace(markPattern, mark => guidePanel(mark, 'moved'));
   });
   const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(comparedDate + 'T00:00:00Z'));
-  const guidance = guidanceLines(changes, moved, lost, newFiles);
-  const result = markStrip(marked, changes, lost, newFiles, notice, guidance)
+  const guidance = guidanceLines(changes, moved, lost, newFiles, undefined, arrows, unverified);
+  const result = markStrip(marked, changes, lost, newFiles, notice, guidance, arrows, unverified)
     .replace(/(<p class="hint file" id="diagram-stamp"[^>]*>[^<]*)<\/p>/u,
       (_, stamp) => stamp + '<span class="comparison-date"> Compared again on ' + date + '.</span></p>')
     .replace('</head>', () => '<style id="comparison-colours">' + styles + '\n' + graphBadgeStyles(marked) + '</style></head>');
@@ -243,7 +272,9 @@ export function originalDrawing(html) {
   });
   return original.replace(stripPattern, strip => {
     if (!strip.includes(' data-before-count=')) return strip
-      .replace(/<p class="new-files">[\s\S]*?<\/p>/u, '').replace(/<p class="privacy-note">[^<]*<\/p>/u, '');
+      .replace(/<p class="new-files">[\s\S]*?<\/p>/u, '').replace(/<p class="changed-arrows">[\s\S]*?<\/p>/u, '')
+      .replace(/<p class="unchecked-functions">[\s\S]*?<\/p>/u, '')
+      .replace(/<p class="privacy-note">[^<]*<\/p>/u, '');
     const checked = Number(strip.match(/data-before-count="(\d+)"/u)[1]);
     const total = Number(strip.match(/ OF (\d+) STILL CHECKED</u)[1]);
     return checkStrip({ checked, total, legacyWording: !strip.includes(' data-singular-count') });

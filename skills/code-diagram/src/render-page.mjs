@@ -11,6 +11,7 @@ import { renderBoard } from './board-drawing.mjs';
 import { boardDescription } from './board-model.mjs';
 import { renderEnd } from './end-drawing.mjs';
 import { sealDrawing } from './drawing-integrity.mjs';
+import { darkNameRecord } from './look-set.mjs';
 import { renderDiagramStamp, skillVersion } from './diagram-stamp.mjs';
 
 function text(value) {
@@ -89,7 +90,7 @@ function functionGroups(groups, drawFunction) {
   ).join('\n');
 }
 
-function scrollingSections(part, pages, overview, panels, checks, hand, record) {
+function scrollingSections(part, pages, overview, panels, checks, hand, record, cite) {
   let cardIndex = part.cards.length;
   // Identity distinguishes two boxes even when their titles and evidence match.
   const originals = new Map();
@@ -102,10 +103,11 @@ function scrollingSections(part, pages, overview, panels, checks, hand, record) 
   const details = [];
   const returns = new Map();
   const copies = new Map();
-  function register(index, item, title, description, page, boardOnly = false) {
+  // `role` goes into the agreement fingerprint; `place` is saved for the reader.
+  function register(index, item, title, description, page, boardOnly = false, role, place = role) {
     const number = index + 1;
-    record(number, page, item.proof);
-    const check = checks.card(number, title, description || title, item.proof);
+    record(number, page, item.proof, place);
+    const check = checks.card(number, title, description || title, item.proof, role);
     originals.set(item, { ...item, title, description: description || item.proof.file, number, checked: check.checked, panelId: 'panel-' + number });
     details.push({ index, item, title, description: description || title, check, boardOnly });
   }
@@ -114,7 +116,7 @@ function scrollingSections(part, pages, overview, panels, checks, hand, record) 
     : 'The parts checked in this project.';
   const sections = [[part.name, overviewSummary, overview]];
   for (const [kind, name] of shapes) {
-    if (pages[kind]) registerPart(kind, pages[kind], (item, title, words) => register(cardIndex++, item, title, words, name));
+    if (pages[kind]) registerPart(kind, pages[kind], (item, title, words, role, place) => register(cardIndex++, item, title, words, name, false, role, place));
   }
   // End to end cards keep the numbers issued before any part was opened deeper.
   for (const card of board?.cards ?? []) {
@@ -155,6 +157,11 @@ function scrollingSections(part, pages, overview, panels, checks, hand, record) 
   }
   if (graph) {
     const original = id => originals.get(catalog.get(id).item);
+    // An arrow can cite its own lines instead of a box's. Save those lines so a
+    // later check sees when the code behind the arrow changes.
+    const title = ref => (catalog.has(ref) && original(ref)?.title) || ref;
+    const arrows = [...graph.edges, ...(board ? [...board.entries, ...board.starts] : [])];
+    for (const { from, to, proof } of arrows) if (proof) cite(from, to, title(from), title(to), proof);
     const drawing = board ? renderBoard(graph,original,hand) : renderEnd(graph,original,hand);
     sections.push(['End to end', 'Follow a request from the person who starts it to its result.', drawing, ' end-page']);
   }
@@ -173,7 +180,7 @@ function scrollingSections(part, pages, overview, panels, checks, hand, record) 
   }).join('\n');
 }
 
-export async function renderPage({ project, part, pages, privateNames, maskRows, pathFingerprints }, version, agreed = [], look = {}) {
+export async function renderPage({ project, part, pages, privateNames, maskRows, pathFingerprints, folder }, version, agreed = [], look = {}) {
   const hand = look.style === 'by-hand';
   const classes = [look.colour === 'light' && 'light', hand && 'by-hand'].filter(Boolean).join(' ');
   const checks = makeCardChecks(agreed);
@@ -204,33 +211,61 @@ export async function renderPage({ project, part, pages, privateNames, maskRows,
   // what a later comparison cannot recover from those visible lines.
   const pageBoxes = new Map();
   const tails = {};
+  const roles = {};
+  const functions = {};
+  const copies = [];
+  const letters = {};
   const usedMasks = new Map();
-  function record(number, page, proof) {
+  const connections = [];
+  function keepMasks(file, start, count) {
+    const masks = maskRows?.get(file);
+    if (!masks) return;
+    for (let n = start; n < start + count; n++) {
+      if (!masks.has(n)) continue;
+      if (!usedMasks.has(file)) usedMasks.set(file, new Map());
+      usedMasks.get(file).set(n, masks.get(n));
+    }
+  }
+  function record(number, page, proof, role) {
     if (!pageBoxes.has(page)) pageBoxes.set(page, []);
     pageBoxes.get(page).push(number);
+    if (role) roles[number] = role;
+    if (proof.functionEnd) functions[number] = proof.functionEnd;
+    if (proof.repeated) copies.push(number);
+    if (proof.letters !== undefined) letters[number] = proof.letters;
     if (proof.comparisonTail) tails[number] = proof.comparisonTail;
-    const masks = maskRows?.get(proof.file);
-    if (masks) {
-      const count = proof.lines.length + (proof.comparisonTail?.length ?? 0);
-      for (let n = proof.startLine; n < proof.startLine + count; n++) {
-        if (!masks.has(n)) continue;
-        if (!usedMasks.has(proof.file)) usedMasks.set(proof.file, new Map());
-        usedMasks.get(proof.file).set(n, masks.get(n));
-      }
-    }
+    const count = proof.lines.length + (proof.comparisonTail?.length ?? 0);
+    keepMasks(proof.file, proof.startLine, count);
+  }
+  // The arrow has its own ends and redraw advice, even when a box cites these lines.
+  function cite(fromRef, toRef, from, to, proof) {
+    if (connections.some(arrow => arrow.ends[0] === fromRef && arrow.ends[1] === toRef)) return;
+    connections.push({ ends: [fromRef, toRef], from, to, file: proof.file, startLine: proof.startLine, lines: proof.lines,
+      around: proof.around, repeated: Boolean(proof.repeated), ...(proof.letters !== undefined && { letters: proof.letters }) });
+    keepMasks(proof.file, proof.startLine, proof.lines.length);
   }
   firstCards.forEach((card, index) => {
     if (card.status !== 'missing') record(index + 1, part.name, card);
   });
   const panels = firstCards.flatMap((card, index) => card.status === 'missing' ? [] : [panel(card, index)]);
-  const content = pages ? scrollingSections(part, pages, cards, panels, checks, hand, record) : `<h2>${text(part.name)}</h2>
+  const content = pages ? scrollingSections(part, pages, cards, panels, checks, hand, record, cite) : `<h2>${text(part.name)}</h2>
     ${hint ? `<p class="hint">${hint}</p>` : ''}
     ${cards}`;
   const pageKeyNames = (pages?.keys ?? []).map(row => row.key.title);
-  const keys = privateNames === undefined ? pageKeyNames : [...new Set([...pageKeyNames, ...privateNames])];
-  const comparison = { skillVersion, pathFingerprints, pages: [...pageBoxes], keys, tails,
-    masks: Array.from(usedMasks, ([file, rows]) => [file, [...rows]]) };
+  // The Keys page names and the privateNames list stay apart, so a later
+  // comparison hides exactly what this drawing hid. Boxes whose lines stood more
+  // than once in their file are listed: a copy found later cannot prove a move.
+  const comparison = { skillVersion, pathFingerprints, pages: [...pageBoxes], keys: pageKeyNames, pageKeys: true, tails,
+    masks: Array.from(usedMasks, ([file, rows]) => [file, [...rows]]), copies };
   if (privateNames?.length) comparison.privateNames = privateNames;
+  if (Object.keys(roles).length) comparison.roles = roles;
+  if (connections.length) comparison.connections = connections;
+  if (Object.keys(functions).length) comparison.functions = functions;
+  // Letter fingerprints of boxes and arrows with hidden values, tied to the
+  // folder they were drawn in.
+  if (Object.keys(letters).length) comparison.letters = letters;
+  const hiddenGuard = Object.values(functions).some(fn => fn.headLetters !== undefined || fn.tailLetters !== undefined);
+  if ((hiddenGuard || Object.keys(letters).length || connections.some(arrow => arrow.letters !== undefined)) && folder) comparison.folder = folder;
   const styles = ['scrolling.css', 'page-shapes.css'];
   if (pages?.frontend) styles.push('frontend.css');
   if (pages?.backend) styles.push('backend.css');
@@ -250,7 +285,7 @@ export async function renderPage({ project, part, pages, privateNames, maskRows,
   return sealDrawing(`<!doctype html>
 <html lang="en"${classes ? ` class="${classes}"` : ''}>
 <head>
-  <meta charset="utf-8">
+  <meta charset="utf-8">${darkNameRecord(look.darkName)}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${text(project)} — ${text(part.name)}</title>
   <style>

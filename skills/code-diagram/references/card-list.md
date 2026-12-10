@@ -350,13 +350,13 @@ Use exactly the fields shown. All names and descriptions must contain text. For 
 
 Count lines from 1 and include both ends. For a single line, use the same integer twice. The tool checks the whole list, numbers the problems it finds, and draws only when all cards pass.
 
-Each source-backed card and its panel show the exact file path. If the path itself contains a recognized long secret or has a familiar key shape, the tool refuses the card so the path cannot disclose it.
+Each source-backed card and its panel show the exact file path. If the path contains a value the tool would hide, or has a familiar key shape, the tool refuses the card on every page so the path cannot disclose it. Cite another file that shows the same thing.
 
 The tool recognizes values assigned to names such as `password` and `apiKey`, along with familiar key and signed-token shapes. It uses `[hidden]` for each match and tells readers when it has hidden letters in a panel’s source lines. At 16 characters or more, a known secret is hidden even inside longer text or when repeated back to back. For shorter secrets, a letter, digit, combining mark or underscore immediately beside the value keeps it part of the surrounding word or number.
 
 When a card shows a root `.env` or `.env.*` file, it hides values on their own setting lines. Under an ordinary setting name, the tool looks for a nonnumeric value of at least 16 characters containing both letters and digits and no whitespace. Settings such as `PORT=3000`, `DEBUG=true` and `APP_NAME=Road` leave those numbers and words readable elsewhere.
 
-For a scrolling list, naming a setting on the Keys page also lets the tool recognize its literal values, including quoted defaults and joined strings in common JavaScript, TypeScript and Python assignments. A scrolling list is refused if masking would change a proof's file path. Prefer short source ranges that show how the code reads or uses the setting by name.
+For a scrolling list, naming a setting on the Keys page also lets the tool recognize its literal values, including quoted defaults and joined strings in common JavaScript, TypeScript and Python assignments. Prefer short source ranges that show how the code reads or uses the setting by name.
 
 Unlisted values under ordinary names and values assembled in unfamiliar ways can escape recognition. Inspect the panels before sharing. If a range would disclose a value, choose source lines that show the key by name and draw to a fresh file.
 
@@ -376,7 +376,7 @@ Save a separate UTF-8 JSON file beside the list. In this example, replace the pl
 
 Leave out cards still awaiting a check. For a disagreement, correct the card, draw again and submit the new words and lines for a fresh reading. Copy the new fingerprint only after agreement.
 
-The fingerprint covers the panel number, words, file, range and source lines. If a panel moves to a different number or any of that evidence changes, have it checked again. For masked words or lines, the fingerprint also depends on the local project folder. Moving the project can require a fresh check of those cards. The tool gives numbered reasons for a result it cannot apply and leaves the output alone.
+The fingerprint covers the panel number, words, file, range and source lines, and for a box on a part page also its place on the board: its role, such as a check or an open door, and what it belongs to, such as the door a check guards, the sheet a column sits in, the key a use reads, the question a stop answers or the screens an arrow joins. What it belongs to is known by its name tag, title, words, file and the text of its lines, with the saved position and a folder-tied fingerprint of the source file included when the same declaration occurs more than once. Editing or copying that file into another project folder can require a fresh reading of its child. A unique owner can move with its children's agreements intact. If an owner's cited lines contain a hidden value, each card that depends on that owner needs a fresh reading when you draw the diagram again in the copied or moved folder, even if the card's own lines are public. If a panel moves to a different number, its box changes role or owner, or any of that evidence changes, have it checked again. For masked words or lines, the fingerprint also depends on the local project folder. Moving the project can require a fresh check of those cards. Comparing two diagrams can reveal that they came from the same project folder. Within that folder, matching fingerprints can also reveal that two panels contain the same complete hidden line, even in different files. The fingerprints do not print the hidden letters. The tool gives numbered reasons for a result it cannot apply and leaves the output alone.
 
 Page numbers follow the reading order. Panel numbers stay with the original cards when you add deeper pages. Each part's function cards have a separate sequence, so numbers can have gaps. Keep the agreements from the previous drawing when adding a deeper page. When removing one, drop just its entries from the result. A change anywhere in a function's cited range calls for a new check, including lines beyond the opening excerpt.
 
@@ -390,13 +390,15 @@ The tool confirms that the files and lines exist. CHECKED records what the drawi
 
 ## Checking changed boxes again
 
+For an ordinary box with hidden lines, the saved range fingerprint can identify a change in the original folder even when the masked text looks identical. The box can still go to the fresh reader. In a copied or moved folder, if the masked lines still match, the tool names the boxes whose hidden letters it cannot compare. Their marks record the earlier reading. Older boxes without that fingerprint can miss a replacement of the same shape.
+
 After the owner says yes, use the four marked files. Choose the Dark Clean one. The card list is unnecessary.
 
 ```
 node src/draw.mjs --changed PROJECT_FOLDER MARKED.html
 ```
 
-Give the fresh reader its instructions and only the boxes printed by this command. Each entry gives the box's number, page, title, description, file, current line range, masked lines and fingerprint. The first line in `lines` is `startLine`. The reader reads the supplied current lines for each box and answers “agree” or “not agree”. Use the fingerprint from the entry the reader actually read. The older fingerprint in the HTML identifies the earlier reading.
+Give the fresh reader its instructions and only the boxes printed by this command. Each entry gives the box's number, page, its place on the board when the drawing records one, title, description, file, current line range, masked lines and fingerprint. An owner location in the place description refers to current evidence when the tool can establish it. If it cannot, the entry identifies the saved location as unverified. An accepted reading counts copies of the raw cited lines just as the original drawing did. The first line in `lines` is `startLine`. The reader reads the supplied current lines for each box and answers “agree” or “not agree”. Use the fingerprint from the entry the reader actually read. The older fingerprint in the HTML identifies the earlier reading.
 
 Put only the agreements into a result file, in the same small format as above. For example, if only box 2 received an agreement, use its number and its 64-character fingerprint in place of the example below.
 
@@ -408,4 +410,6 @@ Put only the agreements into a result file, in the same small format as above. F
 node src/draw.mjs --apply PROJECT_FOLDER MARKED.html RESULT.json NEW_DIAGRAM.html
 ```
 
-Choose a new output name. The tool writes all four looks. Omit a box for “not agree” or no answer. Those boxes stay CHANGED. With no agreements use `{"agreed":[]}`. A box whose file moved or went missing needs to be drawn again. If the evidence changed during the reading, mark again and have the fresh reader check the current evidence before recording an agreement.
+Choose a new output name. The tool writes all four looks. Omit a box for “not agree” or no answer. Those boxes stay CHANGED. With no agreements use `{"agreed":[]}`. A box whose file moved or went missing needs to be drawn again. So does a function on a deeper page that changed in any way, hidden letters included, or whose lines down to the next drawn function changed: the tool never checks a function again from its old lines, leaves it out of `--changed` and refuses an agreement for it. Draw that part's deeper page again with the function's current full range. A diagram from before 0.5.0 cannot check a function for growth; the marked files name each such function.
+
+When a saved End to end arrow’s cited lines change, the tool names both ends and asks for a redraw, even if an ordinary box cites the same lines. That box can go to the reader. An older drawing that omitted the arrow’s comparison reports the number of unverified arrows and still checks its boxes. If the evidence changed during the reading, mark again and have the fresh reader check the current evidence before recording an agreement.

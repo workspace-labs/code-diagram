@@ -67,15 +67,19 @@ export function makeCardChecks(agreed = []) {
   const problems = [];
   let total = 0;
   let checked = 0;
-  function card(number, title, description, proof) {
+  // A part-page box also carries its place on the board, its role and what it
+  // belongs to, so an agreement with one door's check cannot pass to an open
+  // door or to another door's check.
+  function card(number, title, description, proof, role) {
     total++;
-    const fingerprint = digest([number, title, description, proof.file, proof.startLine, proof.endLine,
-      proof.lines, privateRevisions.get(proof)]);
+    const evidence = [number, title, description, proof.file, proof.startLine, proof.endLine,
+      proof.lines, privateRevisions.get(proof)];
+    const fingerprint = digest(role === undefined ? evidence : [...evidence, role]);
     const reported = reports.get(number);
     if (reported !== undefined) {
       reports.delete(number);
       if (reported !== fingerprint) {
-        problems.push(`The agreement for card ${number} does not match its current words, file or lines. Have the current card checked again.`);
+        problems.push(`The agreement for card ${number} does not match its current words, file, lines or place on the board. Have the current card checked again.`);
       } else {
         checked++;
       }

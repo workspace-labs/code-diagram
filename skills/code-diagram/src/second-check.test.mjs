@@ -25,8 +25,10 @@ async function fixture(t, { secret = false, title = 'Stir', deeper = false } = {
   await mkdir(project);
   const write = (content, file = 'mix.js') => writeFile(path.join(project, file), content);
   const first = secret ? 'const apiKey = "ExampleOnlyOldCopper"; // one' : 'first brush';
-  const later = secret ? 'const apiKey = "ExampleOnlyNewPurple"; // two' : 'different brush <wax> $&';
-  const rest = ['freestanding end', ...Array(12).fill('fine point'), 'tail'];
+  // A deeper function is indented like real code, so the tool can see where it ends.
+  const indent = deeper ? '  ' : '';
+  const later = indent + (secret ? 'const apiKey = "ExampleOnlyNewPurple"; // two' : 'different brush <wax> $&');
+  const rest = deeper ? ['  freestanding end', ...Array(12).fill('  fine point'), '}'] : ['freestanding end', ...Array(12).fill('fine point'), 'tail'];
   const lines = [first, ...rest];
   await write(lines.join('\n'));
   await write('dry slowly', 'dry.js');
@@ -51,7 +53,8 @@ async function fixture(t, { secret = false, title = 'Stir', deeper = false } = {
   await report([{ card: Number(original[1]), fingerprint: original[2] }]);
   ok(project, list, file('original'), result);
   await rm(list);
-  lines[deeper ? lines.length - 1 : 0] = later;
+  // A deeper box keeps its last line, so the tool can see where the function ends.
+  lines[deeper ? lines.length - 2 : 0] = later;
   await write(lines.join('\n'));
   ok('--mark', project, file('original'), file('marked'));
   const packet = () => JSON.parse(ok('--changed', project, file('marked')));
@@ -146,21 +149,18 @@ test('partial and repeated readings preserve masked before and now rows, future 
   }
   await f.report([answer(boxes[1])]);
   f.apply('finished', 'partial');
-  assert.equal(ok('--check', copy, f.file('finished')), 'This diagram still matches the code.');
+  assert.equal(ok('--check', f.project, f.file('finished')), 'This diagram still matches the code.');
+  assert.match(ok('--check', copy, f.file('finished')), /2 boxes have hidden letters that could not be compared in this folder\.[\s\S]*Stir — mix\.js\.[\s\S]*Wait — mix\.js\./u);
 });
 
-test('a changed line below a function excerpt becomes the baseline for that box', async t => {
+test('F01 round 3: a changed line below a function excerpt sends the function to be drawn again, never to the second check', async t => {
   const f = await fixture(t, { deeper: true });
-  const boxes = f.packet();
-  assert.equal(boxes.length, 1);
-  assert.equal(boxes[0].lines.at(-1), f.later);
-  await f.report(boxes.map(answer));
-  f.apply('finished');
-  assert.equal(ok('--check', f.project, f.file('finished')), 'This diagram still matches the code.');
-  f.lines[f.lines.length - 1] = 'another tail';
-  await f.write(f.lines.join('\n'));
-  ok('--mark', f.project, f.file('finished'), f.file('again'));
-  assert.match(panel(await f.html('again'), boxes[0].card), />was<\/span><code>different brush/u);
+  // The function is never renewed from its old lines, so the reader gets nothing to read.
+  assert.deepEqual(f.packet(), []);
+  const message = ok('--check', f.project, f.file('original'));
+  assert.match(message, /This function may have grown or shrunk\./u);
+  assert.match(message, /draw its deeper page again/u);
+  for (const look of [0, 1, 2, 3]) assert.match(await f.html('marked', look), /draw its deeper page again/u);
 });
 
 test('an intact marked set from before guidance can be checked, and a change in another marked panel requires a fresh comparison', async t => {
@@ -227,4 +227,28 @@ test('agreeing to conservatively hidden rows preserves their protection if the d
   await writeFile(path.join(copy, 'mix.js'), ['print("ExampleOnlyNewPurple");', ...f.lines.slice(1)].join('\n'));
   ok('--mark', copy, f.file('accepted'), f.file('rotated'));
   for (let i = 0; i < 4; i++) assert.doesNotMatch(await f.html('rotated', i), /ExampleOnlyOldCopper|ExampleOnlyNewPurple/u);
+});
+
+test('F01: a function that grew, or lost its closing line, stays CHANGED until its deeper page is drawn again', async t => {
+  for (const [label, edit] of [
+    ['grew by two lines', lines => [...lines.slice(0, -1), '  added step', '  another added step', lines.at(-1)]],
+    ['lost its closing line', lines => [...lines.slice(0, -1), 'a new ending']],
+  ]) {
+    const f = await fixture(t, { deeper: true });
+    const deeper = await f.html('original');
+    const card = Number([...deeper.matchAll(/id="panel-(\d+)"[^>]*data-fingerprint="([a-f0-9]{64})"/gu)].at(-1)[1]);
+    await f.write(edit([f.first, ...f.lines.slice(1, -2), '  fine point', '}']).join('\n'));
+    const marked = f.file('resized-' + label.replaceAll(' ', '-'));
+    const message = ok('--mark', f.project, f.file('original'), marked);
+    assert.match(message, /This function may have grown or shrunk\./u, label);
+    assert.match(message, /Ask your agent: draw its deeper page again\./u, label);
+    assert.doesNotMatch(message, /check the changed boxes again/u, label);
+    assert.deepEqual(JSON.parse(ok('--changed', f.project, marked)), [], label);
+    await f.report([{ card, fingerprint: 'a'.repeat(64) }]);
+    const refused = run('--apply', f.project, marked, f.result, f.file('never'));
+    assert.match(refused.stderr, new RegExp('Box ' + card + ' shows a whole function that may have grown or shrunk', 'u'), label);
+    const html = await readFile(marked, 'utf8');
+    assert.match(panel(html, card), /may have grown or shrunk, so its saved lines may no longer hold all of it/u, label);
+    assert.equal(ok('--check', f.project, marked).split('\n')[0], '1 box has changed since this diagram was drawn.', label);
+  }
 });

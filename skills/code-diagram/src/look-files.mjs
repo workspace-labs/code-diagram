@@ -31,7 +31,8 @@ export function diagramLooks(outputFile) {
     { colour: 'dark', style: 'by-hand', filename: name + '-dark-by-hand' + extension },
     { colour: 'light', style: 'by-hand', filename: name + '-light-by-hand' + extension },
   ];
-  return looks.map(look => ({ ...look, links: switchLinks(look, looks) }));
+  return looks.map((look, i) => ({ ...look, links: switchLinks(look, looks),
+    ...(i === 3 && { darkName: base }) }));
 }
 
 async function publish(staged, target, html, published) {

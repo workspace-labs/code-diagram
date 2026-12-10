@@ -76,15 +76,15 @@ test('short named secrets mask whole values and leave longer words and numbers r
   const pin = ['3', '0'].join('');
   const unknown = ['abcd1234', 'efgh5678', 'ijkl9012', 'mnop'].join('');
   const html = await draw(t, {
-    env: ['SERVICE_TOKEN=' + pin], file: `src/${password}/catalog300.ts`, description: 'Read the catalog of 300 settings.',
+    env: ['SERVICE_TOKEN=' + pin], file: 'src/shop/catalog300.ts', description: 'Read the catalog of 300 settings.',
     lines: [
       `const dbPassword = "${password}";`,
       `print("${password}", "${pin}", "catalog", "bobcat", "300", "130", "café${password}");`,
       `const plain = "${unknown}";`
     ]
   });
-  assert.ok(html.includes(`<span class="file">src/${password}/catalog300.ts</span>`));
-  assert.ok(html.includes(`<p class="file">src/${password}/catalog300.ts</p>`));
+  assert.ok(html.includes('<span class="file">src/shop/catalog300.ts</span>'));
+  assert.ok(html.includes('<p class="file">src/shop/catalog300.ts</p>'));
   assert.ok(html.includes('<p>Read the catalog of 300 settings.</p>'));
   assert.deepEqual(rows(html), [
     [1, 'const dbPassword = "[hidden]";'],
@@ -136,4 +136,32 @@ test('ordinary environment declarations are masked locally while their other use
   ]);
   assert.equal(html.split(`<p>${description}</p>`).length - 1, 2);
   assert.equal(html.split('Secret letters were hidden in these lines.').length - 1, 1);
+});
+
+test('F04: a recognized short password used as a folder name is refused on every page shape', async t => {
+  const password = ['c', 'at'].join('');
+  const root = await mkdtemp(path.join(tmpdir(), 'diagram-precision-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const file = `src/${password}/catalog300.ts`;
+  await mkdir(path.join(root, 'src', password), { recursive: true });
+  await writeFile(path.join(root, file), `const dbPassword = "${password}";\nprint("catalog");\n`);
+  const card = { title: 'Read the catalog', file, startLine: 1, endLine: 2, description: 'Read the catalog.' };
+  const overview = { cards: [{ ...card, title: 'Frontend', status: 'found' }, { title: 'Backend', status: 'missing' },
+    { title: 'API', status: 'missing' }, { title: 'Database', status: 'missing' }, { title: 'Keys and secrets', status: 'missing' }] };
+  const shapes = {
+    part: { project: 'Road atlas', part: { name: 'Data panel', cards: [card] } },
+    overview: { project: 'Road atlas', overview },
+    scrolling: { project: 'Road atlas', overview, pages: { frontend: { screens: [{ id: 'menu', title: 'Catalog',
+      description: 'Read the catalog.', proof: { file, startLine: 1, endLine: 2 } }], arrows: [], shared: [], pages: [] } } },
+  };
+  for (const [shape, list] of Object.entries(shapes)) {
+    const listFile = path.join(root, shape + '.json');
+    const output = path.join(root, shape + '.html');
+    await writeFile(listFile, JSON.stringify(list));
+    const result = spawnSync(process.execPath, [cli, root, listFile, output], { encoding: 'utf8' });
+    assert.equal(result.status, 1, shape + ': ' + result.stdout);
+    assert.match(result.stderr, /^1\. .*file path contains a recognized secret/mu, shape);
+    assert.ok(!result.stderr.includes(file) && !result.stdout.includes(file), shape);
+    await assert.rejects(readFile(output), { code: 'ENOENT' });
+  }
 });

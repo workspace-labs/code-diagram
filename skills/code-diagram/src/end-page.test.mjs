@@ -58,8 +58,9 @@ test('End to end closes the scrolling file and shares its part-page panels', asy
   }
   delete list.pages.endToEnd;
   const previous = await draw();
-  const sharedPanels = html.slice(html.indexOf('<aside class="panel"')).replace(/<a class="close end-close"[^>]*>×<\/a>/gu, '');
-  assert.equal(sharedPanels, previous.slice(previous.indexOf('<aside class="panel"')));
+  // The arrow records after the panels belong to the End to end page.
+  const panels = drawing => drawing.slice(drawing.indexOf('<aside class="panel"'), drawing.indexOf('<template id="source-comparison">'));
+  assert.equal(panels(html).replace(/<a class="close end-close"[^>]*>×<\/a>/gu, ''), panels(previous));
   for (const id of copies) assert.ok(previous.includes('href="#' + id + '"'));
 });
 

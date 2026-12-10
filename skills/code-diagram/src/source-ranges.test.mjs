@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -25,6 +27,7 @@ async function trial(t, lines, startLine, endLine, description = 'Read these lin
   return { root, html, write, check: () => compareDrawing(root, html) };
 }
 
+const cli = fileURLToPath(new URL('./draw.mjs', import.meta.url));
 const wheel = ['heading', 'start();', 'spin();', 'stop();', 'footer'];
 
 test('an exact block pushed down or pulled up keeps its agreement and gets its new location', async t => {
@@ -42,12 +45,36 @@ test('an exact block pushed down or pulled up keeps its agreement and gets its n
   }
 });
 
-test('duplicate blocks choose nearest first line, then the earlier one on a tie', async t => {
+test('R2-01: lines that now stand twice are compared where they were saved, never moved to a copy', async t => {
   const { check, write } = await trial(t, ['a', 'b', 'c', 'd', 'spin();'], 5, 5);
-  await write('spin.js', ['spin();', '', '', '', '', 'spin();']);
-  assert.equal((await check()).moved[0].newStartLine, 6);
-  await write('spin.js', ['', '', '', 'spin();', '', 'spin();']);
-  assert.equal((await check()).moved[0].newStartLine, 4);
+  for (const rows of [['spin();', '', '', '', '', 'spin();'], ['', '', '', 'spin();', '', 'spin();']]) {
+    await write('spin.js', rows);
+    const result = await check();
+    assert.deepEqual(result.moved, []);
+    assert.equal(result.changes[0].newStartLine, 5);
+    assert.equal(result.changes[0].estimated, false);
+    assert.deepEqual(result.changes[0].lineNumbers, [5]);
+  }
+  // Drawn once and found once elsewhere: a proven move.
+  await write('spin.js', ['', 'spin();']);
+  assert.equal((await check()).moved[0].newStartLine, 2);
+});
+
+test('R2-01: a box whose lines stood twice when drawn never follows the other copy', async t => {
+  const { check, write } = await trial(t, ['open();', 'spin();', 'close();', 'again();', 'spin();'], 2, 2);
+  // The approved line 2 changes; the copy at line 5, in other code, was there all along.
+  await write('spin.js', ['open();', 'stay();', 'close();', 'again();', 'spin();']);
+  const result = await check();
+  assert.deepEqual(result.moved, []);
+  assert.equal(result.changes.length, 1);
+  assert.equal(result.changes[0].newStartLine, 2);
+  assert.deepEqual(result.changes[0].lineNumbers, [2]);
+  assert.deepEqual(result.changes[0].now, ['stay();']);
+  // Even pushed down with its copy gone, it cannot prove it moved.
+  await write('spin.js', ['x', 'open();', 'spin();', 'close();']);
+  const shifted = await check();
+  assert.deepEqual(shifted.moved, []);
+  assert.equal(shifted.changes.length, 1);
 });
 
 test('a moved and edited block uses a suggested location only if its distinct surviving rows agree', async t => {
@@ -153,4 +180,83 @@ test('a separator inside a previous secret cannot uncover part of it in a change
   const result = await compareDrawing(project, html);
   assert.deepEqual(result.changes[0].lineNumbers, [2]);
   assert.ok(!JSON.stringify(result.changes).includes('privatewordonly'));
+});
+
+test('R2-01 round 4: after a second reading the copies are counted again, so a later copy never inherits the approval', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'reread-copies-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const project = path.join(root, 'project');
+  await mkdir(project);
+  const write = rows => writeFile(path.join(project, 'counter.js'), rows.join('\n') + '\n');
+  await write(['function placeOrder() {', '  open();', '}', 'function repeatOrder() {', '  cups();', '}']);
+  const list = path.join(root, 'list.json');
+  await writeFile(list, JSON.stringify({ project: 'Tea', part: { name: 'Counter', cards: [{ title: 'Tea counter', description: 'Counts cups.', file: 'counter.js', startLine: 2, endLine: 2 }] } }));
+  const run = (...args) => {
+    const result = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  run(project, list, path.join(root, 'first.html'));
+  // Line 2 becomes the same statement another function already holds, and the reader agrees.
+  await write(['function placeOrder() {', '  cups();', '}', 'function repeatOrder() {', '  cups();', '}']);
+  run('--mark', project, path.join(root, 'first.html'), path.join(root, 'marked.html'));
+  const [box] = JSON.parse(run('--changed', project, path.join(root, 'marked.html')));
+  await writeFile(path.join(root, 'agree.json'), JSON.stringify({ agreed: [{ card: box.card, fingerprint: box.fingerprint }] }));
+  run('--apply', project, path.join(root, 'marked.html'), path.join(root, 'agree.json'), path.join(root, 'agreed.html'));
+  const record = JSON.parse((await readFile(path.join(root, 'agreed.html'), 'utf8')).match(/<template id="source-comparison">([^<]+)<\/template>/u)[1]);
+  assert.deepEqual(record.copies, [1]);
+  // Line 2 changes again: the copy in the other function proves nothing.
+  await write(['function placeOrder() {', '  close();', '}', 'function repeatOrder() {', '  cups();', '}']);
+  const message = run('--check', project, path.join(root, 'agreed.html'));
+  assert.match(message, /^1 box has changed since this diagram was drawn\.\n1\. Counter — Tea counter — counter\.js, line 2\./u);
+});
+
+test('F03 and R2-01 round 4: lines with a hidden value never move to a copy that looks the same once hidden', async t => {
+  const row = value => '  const apiKey = "' + value + '";';
+  const { check, write } = await trial(t, ['function a() {', row('ExampleOnlyOldCopper'), '}', 'function b() {', row('ExampleOnlyAndPurple'), '}'], 2, 2);
+  await write('spin.js', ['function a() {', '  stay();', '}', 'function b() {', row('ExampleOnlyAndPurple'), '}']);
+  const result = await check();
+  assert.deepEqual(result.moved, []);
+  assert.equal(result.changes[0].newStartLine, 2);
+});
+
+test('R2-01 round 5: a reread and a fresh drawing count raw copies of the same masked line', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'agreed-move-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const project = path.join(root, 'project');
+  await mkdir(project);
+  const file = name => path.join(root, name);
+  const run = (...args) => {
+    const result = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const one = '  const drinkPassword = "teacups"; // ';
+  const other = '  const drinkPassword = "kettles"; // agreed';
+  const rows = ['function first() {', one + 'drawn', '}', 'function other() {', other, '}'];
+  const write = () => writeFile(path.join(project, 'order.js'), rows.join('\n'));
+  const list = { project: 'Shop', part: { name: 'Counter', cards: [
+    { title: 'Tea counter', description: 'Counts the cups.', file: 'order.js', startLine: 2, endLine: 2 }] } };
+  await writeFile(file('list.json'), JSON.stringify(list));
+  await write();
+  run(project, file('list.json'), file('first.html'));
+  rows[1] = one + 'agreed';
+  await write();
+  run('--mark', project, file('first.html'), file('marked.html'));
+  const [{ card, fingerprint }] = JSON.parse(run('--changed', project, file('marked.html')));
+  await writeFile(file('agree.json'), JSON.stringify({ agreed: [{ card, fingerprint }] }));
+  run('--apply', project, file('marked.html'), file('agree.json'), file('accepted.html'));
+  run(project, file('list.json'), file('fresh.html'));
+  for (const name of ['accepted.html', 'fresh.html']) {
+    const html = await readFile(file(name), 'utf8');
+    const record = JSON.parse(html.match(/<template id="source-comparison">([^<]+)<\/template>/u)[1]);
+    assert.deepEqual(record.copies, []);
+    assert.doesNotMatch(html, /teacups|kettles/u);
+  }
+  rows[4] = '  serve();';
+  rows.unshift('// heading');
+  await write();
+  for (const name of ['accepted.html', 'fresh.html']) {
+    assert.match(run('--check', project, file(name)), /was at line 2, now at line 3/u);
+  }
 });

@@ -7,7 +7,7 @@ import { compareDrawing } from './comparison.mjs';
 import { readDiagram } from './read-diagram.mjs';
 import { renderPage } from './render-page.mjs';
 
-async function fixture(t) {
+async function fixture(t, { precedingFunction = false } = {}) {
   const project = await mkdtemp(path.join(tmpdir(), 'compare-pigments-'));
   t.after(() => rm(project, { recursive: true, force: true }));
   const write = (file, content) => writeFile(path.join(project, file), content);
@@ -25,6 +25,13 @@ async function fixture(t) {
     },
   };
   const rows = ['first brush', ...Array(12).fill('next brush'), 'finish("<last & brush>")'];
+  if (precedingFunction) {
+    rows.unshift('prepare the palette');
+    const [paint] = list.pages.deeper.keys[0].functions;
+    paint.startLine++;
+    paint.endLine++;
+    list.pages.deeper.keys[0].functions.unshift({ name: 'prepare', description: 'Prepare the palette.', startLine: 1, endLine: 1 });
+  }
   await write(proof.file, 'const PIGMENT = "pretend-old-mauve";\n');
   await write(palette.file, rows.join('\n'));
   const model = await readDiagram(project, list);
@@ -168,22 +175,35 @@ test('republication also protects old labels used only in board attributes', asy
   assert.throws(() => result.assertSafeForOutput(old), /now contains words the project identifies as secret/u);
 });
 
-test('a checked function follows its complete saved tail through a move and an edit', async t => {
+test('F01 round 5: extra rows before the first checked function require a new drawing', async t => {
   const { project, rows, write, html } = await fixture(t);
+  await write('palette.js', ['// inserted', '', '', ...rows].join('\n'));
+  const result = await compareDrawing(project, html);
+  const fn = result.changes.find(box => box.title === 'paint');
+  assert.equal(fn.endMoved, true);
+  assert.equal(fn.note, 'head');
+  assert.deepEqual(fn.lineNumbers, []);
+  assert.equal(fn.checked, true);
+  assert.equal(fn.newStartLine, 4);
+  assert.equal(fn.now.length, 14);
+});
+
+test('a checked function follows its complete saved tail through a move and an edit', async t => {
+  const { project, rows, write, html } = await fixture(t, { precedingFunction: true });
   await write('palette.js', ['// inserted', '', '', ...rows].join('\n'));
   let result = await compareDrawing(project, html);
   const fn = result.moved.find(box => box.title === 'paint');
   assert.equal(fn.checked, true);
-  assert.equal(fn.newStartLine, 4);
+  assert.equal(fn.newStartLine, 5);
   assert.equal(fn.now.length, 14);
-  assert.equal(fn.now[13], rows[13]);
-  rows[13] = 'finish("next");';
+  assert.equal(fn.now[13], rows[14]);
+  rows[14] = 'finish("next");';
   await write('palette.js', ['// inserted', '', '', ...rows].join('\n'));
   result = await compareDrawing(project, html);
   const edited = result.changes.find(box => box.title === 'paint');
   assert.equal(edited.estimated, true);
-  assert.deepEqual(edited.lineNumbers, [17]);
-  assert.equal(edited.now[13], rows[13]);
+  assert.deepEqual(edited.lineNumbers, [18]);
+  assert.equal(edited.now[13], rows[14]);
   await write('palette.js', rows.slice(0, 12).join('\n'));
   result = await compareDrawing(project, html);
   assert.equal(result.lost.find(box => box.title === 'paint').was.length, 14);

@@ -145,13 +145,27 @@ export async function createRedactor(projectFolder, list) {
   const privateNames = list?.privateNames ?? [];
   const evidence = privateNames.length ? trackPrivateNames(privateNames) : undefined;
   const earlyNames = new Set(privateNames);
-  const keyNames = new Set(earlyNames);
+  // The Keys page names are what a drawing without privateNames already uses.
+  const pageKeyNames = new Set();
   if (Array.isArray(list?.pages?.keys)) {
     for (const row of list.pages.keys) {
-      if (typeof row?.key?.title === 'string') keyNames.add(row.key.title);
+      if (typeof row?.key?.title === 'string') pageKeyNames.add(row.key.title);
     }
   }
+  const keyNames = new Set([...earlyNames, ...pageKeyNames]);
   const literals = new Map();
+  // Values learned only because of privateNames are extra. They add masks but
+  // never stand in for a broader rule the drawing without the list would use.
+  let learningExtra = false;
+  function asExtra(learnValues) {
+    const before = learningExtra;
+    learningExtra = true;
+    try {
+      learnValues();
+    } finally {
+      learningExtra = before;
+    }
+  }
   const shapes = new Set();
   let matchRules;
   const observedFiles = new Set();
@@ -176,7 +190,9 @@ export async function createRedactor(projectFolder, list) {
     // Match the original value at its original boundary. Reveal the scheme only
     // when the same text was never also learned as a standalone credential.
     const previous = literals.get(value);
-    if (!previous || prefix < previous.prefix) literals.set(value, { anywhere: isLong(value), prefix });
+    const extra = learningExtra && (!previous || previous.extra);
+    if (!previous || prefix < previous.prefix) literals.set(value, { anywhere: isLong(value), prefix, extra });
+    else if (previous.extra && !extra) previous.extra = false;
   }
 
   function learnKeyShapes(text) {
@@ -196,7 +212,7 @@ export async function createRedactor(projectFolder, list) {
       // swallow a second copy of that value or ordinary text immediately after it.
       let knownPrefix = false;
       for (const [value, rule] of literals) {
-        if (rule.anywhere && shape.startsWith(value)) {
+        if (rule.anywhere && !rule.extra && shape.startsWith(value)) {
           knownPrefix = true;
           break;
         }
@@ -206,12 +222,20 @@ export async function createRedactor(projectFolder, list) {
     return matchRules;
   }
 
-  function learn(text, file) {
-    collectNamedValues(text, remember, file, keyNames, file ? evidence : undefined);
+  // What a drawing without privateNames protects. The list may only add to it.
+  function learnRecognized(text, file) {
+    collectNamedValues(text, remember, file, pageKeyNames);
     learnKeyShapes(text);
     for (const match of text.matchAll(/-----BEGIN [^-]*PRIVATE KEY-----([\s\S]*?)-----END [^-]*PRIVATE KEY-----/gu)) {
       remember(match[1]);
     }
+  }
+
+  // Code context is the proof that a listed name is a real setting. It never
+  // narrows the recognized credentials learned above, including those in comments.
+  function learn(text, file) {
+    learnRecognized(text, file);
+    if (evidence && file) asExtra(() => collectNamedValues(text, remember, file, keyNames, evidence));
   }
 
   function observe(text, file = '') {
@@ -219,7 +243,7 @@ export async function createRedactor(projectFolder, list) {
       if (!environments.has(file)) {
         environments.set(file, collectEnvironmentAssignments(text.split('\n'), learnEnvironment));
       }
-      learnKeyShapes(text);
+      learnRecognized(text, file);
     } else learn(text, file);
     if (file) observedFiles.add(file);
   }
@@ -229,10 +253,15 @@ export async function createRedactor(projectFolder, list) {
     evidence?.value(value);
     const names = onlyEarly ? earlyNames : keyNames;
     const declared = names.has(name) || (evidence && names.has(name.split('.').at(-1)));
-    if (declared || (!onlyEarly && isCredentialName(name))) {
-      const header = /^(?:Basic|Bearer)[ \t]+(\S+)$/iu.exec(value);
-      if (header) remember(header[1]);
-      else remember(value, authorizationSchemeLength(name, value));
+    const ordinary = !onlyEarly && (pageKeyNames.has(name) || isCredentialName(name));
+    if (declared || ordinary) {
+      const keep = () => {
+        const header = /^(?:Basic|Bearer)[ \t]+(\S+)$/iu.exec(value);
+        if (header) remember(header[1]);
+        else remember(value, authorizationSchemeLength(name, value));
+      };
+      if (ordinary) keep();
+      else asExtra(keep);
     } else if (!onlyEarly && looksLikeEnvironmentSecret(value)) remember(value);
   }
   const environments = await collectEnvironmentValues(projectFolder, learnEnvironment);
@@ -241,7 +270,7 @@ export async function createRedactor(projectFolder, list) {
       if (!environments.has(file)) {
         collectEnvironmentAssignments(text.split('\n'), (name, value) => learnEnvironment(name, value, true));
       }
-    } else collectNamedValues(text, remember, file, earlyNames, evidence, true);
+    } else asExtra(() => collectNamedValues(text, remember, file, earlyNames, evidence, true));
   }
   for (const name of privateNames) learnKeyShapes(name);
   const fields = [list?.project, list?.part?.name];
@@ -322,6 +351,11 @@ export async function createRedactor(projectFolder, list) {
     return hideText(text);
   }
 
+  // One source row masked as a panel would show it, without recording a mask.
+  function redactLine(file, row, line) {
+    return hideText(line, environments.get(file)?.valueRanges[row - 1]);
+  }
+
   function redactProof(original, localIdentity, hiddenWords = [], onRange) {
     const { file, startLine, endLine, lines: source } = original;
     const env = environments.get(file);
@@ -369,7 +403,7 @@ export async function createRedactor(projectFolder, list) {
     return keyShapes.some(shape => file.search(shape) !== -1);
   }
 
-  return { observe, observeSettings, remember, hide, unsafeDisplayPath, redactPart, redactProof, maskRows,
+  return { observe, observeSettings, remember, hide, redactLine, unsafeDisplayPath, redactPart, redactProof, maskRows,
     validatePrivateNames: () => evidence?.validate(hide) };
 }
 

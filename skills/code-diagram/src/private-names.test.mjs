@@ -4,6 +4,8 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { diagramLooks } from './look-files.mjs';
+import { sealDrawing } from './drawing-integrity.mjs';
 import { fileURLToPath } from 'node:url';
 
 const cli = fileURLToPath(new URL('./draw.mjs', import.meta.url));
@@ -127,7 +129,10 @@ async function privateLooks(target, expectedNames) {
     assertPrivate(html, path.basename(folder) + '/' + name);
     const record = html.match(/<template id="source-comparison">([^<]+)<\/template>/u);
     assert.ok(record);
-    assert.deepEqual(JSON.parse(record[1]).keys.sort(), [...expectedNames].sort());
+    // The Keys page names and the listed names are saved apart (F05).
+    const saved = JSON.parse(record[1]);
+    assert.equal(saved.pageKeys, true);
+    assert.deepEqual([...new Set([...saved.keys, ...(saved.privateNames ?? [])])].sort(), [...expectedNames].sort());
     return html;
   }));
 }
@@ -309,7 +314,18 @@ for (const [label, list] of [['overview', overviewList], ['full scrolling list',
       assert.doesNotMatch(html, /class="change-pen-panel-note"|class="diagram-page change-pen-notes-page"/u);
     }
 
-    for (const [stage, inserted] of [['rotated', []], ['rotated-and-moved', addedRows]]) {
+    // A hidden value that changed and also moved cannot prove its lines moved:
+    // once hidden they look like any other copy. It is compared where it was
+    // saved, and the reader gets no lines to agree with there (round 4).
+    await f.write(values.rotated, addedRows);
+    const unproven = await f.output('rotated-and-moved');
+    assert.match(runPrivate('--mark', f.project, original, unproven), /box(?: has|es have) changed[\s\S]*ordinary\.js, lines 1, 2, 3\./u);
+    for (const html of await privateLooks(unproven, expectedNames)) {
+      assert.ok(html.includes('>was</span><code>' + sourceLine + '</code>'));
+      assert.doesNotMatch(html, /was at line 1, now at line 4/u);
+    }
+
+    for (const [stage, inserted] of [['rotated', []]]) {
       const line = inserted.length + 1;
       await f.write(values.rotated, inserted);
       assert.match(runPrivate('--check', f.project, original), /box(?: has|es have) changed/u);
@@ -369,4 +385,92 @@ test('malformed private names give numbered refusals without disclosing input or
     assertPrivate(result.stderr, 'refusal stderr', [...markers, ...Object.values(values)]);
     assert.deepEqual(await readdir(path.dirname(output)), []);
   }
+});
+
+test('F05: an unrelated private name keeps every credential a drawing without the list hides', async t => {
+  const f = await fixture(t);
+  const commentedPassword = 'InventedPlumTree88zq';
+  const commentedToken = 'InventedCommentedTok3n77abc';
+  await writeFiles(f.project, [
+    ['shop.js', [
+      '// dbPassword = "' + commentedPassword + '"',
+      'const ordinarySetting = process.env.ordinarySetting;',
+      'function openShop() { return "' + commentedPassword + '"; }',
+      'console.log("' + commentedToken + '");',
+    ]],
+    ['.env', ['# OLD_API_TOKEN=' + commentedToken, 'ordinarySetting=teal']],
+  ]);
+  const card = (name, file, endLine) => ({ title: name, description, status: 'found', file, startLine: 1, endLine });
+  const cards = [card('Frontend', 'shop.js', 4), { title: 'Backend', status: 'missing' }, { title: 'API', status: 'missing' },
+    { title: 'Database', status: 'missing' }, card('Keys and secrets', '.env', 2)];
+  for (const [stage, privateNames] of [['without-list', undefined], ['with-list', [slot]]]) {
+    await writeFile(f.input, JSON.stringify({ project: 'Settings example', ...(privateNames && { privateNames }), overview: { cards } }));
+    const target = await f.output(stage);
+    runPrivate(f.project, f.input, target);
+    for (const name of filenames) {
+      const html = await readFile(path.join(path.dirname(target), name), 'utf8');
+      assertPrivate(html, stage + '/' + name, [commentedPassword, commentedToken]);
+      assert.ok(html.includes('// dbPassword = &quot;[hidden]&quot;') || html.includes('// dbPassword = "[hidden]"'), stage + '/' + name);
+    }
+  }
+});
+
+test('F05: a listed setting whose value starts a longer key never uncovers the rest of that key', async t => {
+  const f = await fixture(t);
+  const prefix = 'sk_live_InventedPrefix12';
+  const tail = 'TailOnly7781';
+  await writeFiles(f.project, [['seed.js', ['const ordinarySetting = "' + prefix + '";', 'console.log("' + prefix + tail + '");', 'use(ordinarySetting);']]]);
+  const card = { title: 'Frontend', description, status: 'found', file: 'seed.js', startLine: 1, endLine: 3 };
+  const cards = [card, ...parts.slice(1).map(title => ({ title, status: 'missing' }))];
+  for (const [stage, privateNames] of [['without-list', undefined], ['with-list', [slot]]]) {
+    await writeFile(f.input, JSON.stringify({ project: 'Settings example', ...(privateNames && { privateNames }), overview: { cards } }));
+    const target = await f.output(stage);
+    runPrivate(f.project, f.input, target);
+    for (const name of filenames) {
+      const html = await readFile(path.join(path.dirname(target), name), 'utf8');
+      assertPrivate(html, stage + '/' + name, [prefix, tail]);
+    }
+  }
+});
+
+test('R1-03: a listed name in an example comment does not make a public path private', async t => {
+  const f = await fixture(t);
+  const real = 'InventedBlueberry5521';
+  await mkdir(path.join(f.project, 'src', 'catalog'), { recursive: true });
+  await writeFiles(f.project, [['src/catalog/report.js', ['const ordinarySetting = "' + real + '";', '// Example: ordinarySetting = "catalog"', 'showReport();']]]);
+  const card = { title: 'Frontend', description, status: 'found', file: 'src/catalog/report.js', startLine: 1, endLine: 3 };
+  await writeFile(f.input, JSON.stringify({ project: 'Settings example', privateNames: [slot],
+    overview: { cards: [card, ...parts.slice(1).map(title => ({ title, status: 'missing' }))] } }));
+  const target = await f.output('public-path');
+  runPrivate(f.project, f.input, target);
+  for (const name of filenames) {
+    const html = await readFile(path.join(path.dirname(target), name), 'utf8');
+    assert.ok(html.includes('src/catalog/report.js'), name);
+    assertPrivate(html, name, [real]);
+  }
+  // R1-03 round 3: the untouched drawing checks clear and marks, the value still hidden.
+  assert.equal(runPrivate('--check', f.project, target), 'This diagram still matches the code.');
+  const marked = path.join(path.dirname(target), 'marked.html');
+  assert.match(runPrivate('--mark', f.project, target, marked), /^This diagram still matches the code\./u);
+  for (const look of diagramLooks(marked)) assertPrivate(await readFile(path.join(path.dirname(target), look.filename), 'utf8'), look.filename, [real]);
+});
+
+test('F05 round 4: a 0.4.0 diagram that used privateNames is checked but never marked again; a fresh drawing is asked for', async t => {
+  const f = await fixture(t);
+  const target = await f.draw(partList);
+  // Make it look as 0.4.0 saved it: the listed names among the Keys page names, no pageKeys mark.
+  for (const look of diagramLooks(target)) {
+    const file = path.join(path.dirname(target), look.filename);
+    const html = await readFile(file, 'utf8');
+    await writeFile(file, sealDrawing(html.replace(/(<template id="source-comparison">)([^<]+)(<\/template>)/u, (_, open, json, close) => {
+      const record = JSON.parse(json.replaceAll('&gt;', '>').replaceAll('&lt;', '<').replaceAll('&amp;', '&'));
+      delete record.pageKeys;
+      record.keys = [...new Set([...record.keys, ...record.privateNames])];
+      return open + JSON.stringify(record).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') + close;
+    })));
+  }
+  assert.equal(runPrivate('--check', f.project, target), 'This diagram still matches the code.');
+  const refused = run('--mark', f.project, target, path.join(path.dirname(target), 'marked.html'));
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /0\.4\.0 drew this diagram with privateNames[\s\S]*draw a fresh diagram/u);
 });

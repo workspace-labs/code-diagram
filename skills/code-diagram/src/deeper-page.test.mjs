@@ -60,10 +60,16 @@ test('the earlier seven-page diagram preserves all content and shares its origin
   assert.equal(pageSections(html).length, 7);
   // Recorded at 519d484. The five redesigned sections may change while the
   // overview, End to end and every original numbered agreement stay stable.
+  // Changed for review finding F02: a part-page box's fingerprint now also
+  // holds its role on the board and what it belongs to, so an agreement cannot
+  // survive a role change or a move to another door, sheet, key or question.
+  // Changed again in rounds 3 and 4: what a box belongs to is known by the
+  // owner's name tag, title, words, file and line text, so two owners with one
+  // title stay apart and an owner pushed down by an edit keeps its children.
   const sections = pageSections(html);
   const protectedEvidence = JSON.stringify([sections[0], sections.at(-1), entries(html)]);
   assert.equal(createHash('sha256').update(protectedEvidence).digest('hex'),
-    '4f09843184c2ee37889883c513fb5b940278adebc25b62ace67a0fc7baa100ed');
+    'f5e3f0fa7f1cf4e5238c79fcfb244865353ab9fd7be7d538657fd00df7e2a21a');
 });
 
 for (const [kind, title] of Object.entries(parts)) {

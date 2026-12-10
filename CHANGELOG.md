@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 — 2026-12-10
+
+- A function on a deeper page that changed is never shown as **CHECKED**. A change inside it, or in the lines between it and the next drawn function (or the start or end of its file), asks for its deeper page to be drawn again. This catches a function that grew or shrank, including a decorator added above it.
+- Arrows on **End to end** that cite their own lines are compared even when a box cites exactly the same lines. A changed arrow is named with its two ends, its file and its line or range, including when only a hidden value changed. The tool asks you to draw the diagram again. An older drawing that omitted the arrow’s comparison still reports changes to the boxes and counts the arrows it could not compare.
+- A fresh reader's agreement stays with the box's real owner, such as the door a check guards or the key a use reads. If the box changes role or moves to another owner, it needs a fresh reading. The reader is told where the owner's lines are now, or that this could not be confirmed.
+- A file path that would show a recognised key or password is refused on every page. Naming settings in `privateNames` only adds to what is hidden. Keys written in comments are hidden again.
+- Whichever look you check, the tool also checks the looks saved beside it. A damaged or unreadable look stops the check. A new 0.5.0 drawing gets a whole-file check, as does an older drawing when 0.5.0 marks a change in the code. Both refuse an added font licence note or a visible paragraph after the boxes. When a drawing from 0.2.0 to 0.4.0 gets an all-clear, three looks keep the older check when marked. Light By hand gets the new check when the tool adds the Dark Clean filename. If marking adds a warning about an arrow the older drawing did not save, all four marked looks get a whole-file check, even when the code is unchanged. With the older check, an extra style rule, a licence note or a visible paragraph after the boxes can pass. The tool refuses added scripts and outside links on old and new drawings alike.
+- **Changed:** a 0.4.0 diagram drawn with `privateNames` can still be checked, but it must be drawn again before it can be marked or receive a fresh reader's agreements.
+- An ordinary box with a saved fingerprint for its hidden lines now reports a changed value in the original folder, even if only one letter or digit changed. Older boxes without that fingerprint keep their earlier comparison and can miss a replacement of the same shape.
+- **Changed:** when you draw the diagram again after copying or moving the project folder, a card with its own hidden value needs a fresh reading, as it did in 0.4.0. In 0.5.0, a public card also needs a fresh reading if the setting it belongs to has a hidden value. Checking or marking the saved drawing in the copy keeps the earlier **CHECKED** count when the code is unchanged. It now names ordinary boxes whose hidden letters it could not verify there. Editing a file that declares the same owner twice can also ask for a fresh reading of its cards.
+- Diagrams from 0.2.0 to 0.4.0 still open and can be checked.
+
 ## 0.4.0 — 2026-12-09
 
 - Before the first page, the agent can list private setting names in `privateNames`. This lets the tool hide their values even when the names look ordinary. Give only the names. A name the tool cannot find in the project or a private value pasted into the list stops the draw.

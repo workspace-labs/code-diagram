@@ -3,7 +3,9 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { checkDiagram, markDiagram } from './compare-files.mjs';
+import { changedReaderInput, checkDiagram, markDiagram } from './compare-files.mjs';
+import { compareDrawing } from './comparison.mjs';
+import { sealDrawing } from './drawing-integrity.mjs';
 import { diagramLooks } from './look-files.mjs';
 import { readDiagram } from './read-diagram.mjs';
 import { renderPage } from './render-page.mjs';
@@ -57,7 +59,7 @@ async function fixture(t, key = exampleKey, { environment = false } = {}) {
     }
     return { report, html };
   }
-  return { original, copy, secretRow, compare };
+  return { root, drawing, original, copy, secretRow, compare };
 }
 
 function panel(html, number) {
@@ -67,7 +69,9 @@ function panel(html, number) {
 }
 
 function clean(result, secrets) {
-  for (const output of [result.report, ...result.html]) {
+  const seals = result.html.flatMap(html => [...html.matchAll(/<template id="(?:drawing|marked)-integrity">[a-f0-9]+\.([^<]+)<\/template>/gu)]
+    .map(([, payload]) => Buffer.from(payload, 'base64url').toString('utf8')));
+  for (const output of [result.report, ...result.html, ...seals]) {
     for (const secret of secrets) assert.ok(!output.includes(secret), 'a secret appeared in comparison output');
   }
 }
@@ -77,6 +81,83 @@ function privacyExplanation(report) {
     !sentence.includes('[name hidden]') && /(?:privat|secret|sensitive|credential|key|value)/iu.test(sentence) &&
     /(?:hidd|hid|withheld|conceal|protect|omit|suppress|private)/iu.test(sentence));
 }
+
+test('EX17-01: a same-shape rotation marks only the ordinary box that cites it and can be read again', async t => {
+  const { root, original, drawing, secretRow, compare } = await fixture(t, 'password123');
+  const file = path.join(original, 'settings.js');
+  const replace = value => writeFile(file, secretRow.replace('password123', value) + '\nready();\n');
+  await replace('password124');
+  const result = await compare(original);
+  assert.match(result.report, /^1 box has changed/u);
+  assert.match(result.report, /Pigments — Settings — settings\.js/u);
+  clean(result, ['password123', 'password124']);
+  for (const html of result.html) {
+    assert.match(panel(html, 1), /CHANGED SINCE THE DRAWING/u);
+    assert.match(panel(html, 1), /A hidden value changed/u);
+    assert.doesNotMatch(panel(html, 1), /Line \d+<\/p>|The line before and now|function changed/u);
+    assert.match(panel(html, 2), />CHECKED</u);
+    assert.match(panel(html, 3), />CHECKED</u);
+  }
+  const marked = path.join(root, 'marks-original', 'drawing.html');
+  const packet = JSON.parse(await changedReaderInput(original, marked));
+  assert.deepEqual(packet.map(box => box.card), [1]);
+  assert.deepEqual(packet[0].lines, ['const token = "[hidden]";', 'ready();']);
+  const agreement = [{ card: 1, fingerprint: packet[0].fingerprint }];
+  await replace('password125');
+  await assert.rejects(markDiagram(original, marked, path.join(root, 'stale.html'), agreement), /does not match/u);
+  await replace('password124');
+  const accepted = path.join(root, 'accepted.html');
+  await markDiagram(original, marked, accepted, agreement);
+  assert.equal(await checkDiagram(original, accepted), 'This diagram still matches the code.');
+  await replace('password123');
+  assert.match(await checkDiagram(original, accepted), /^1 box has changed/u);
+  assert.equal(await checkDiagram(original, drawing), 'This diagram still matches the code.');
+});
+
+test('EX17-01: a copy identifies each ordinary box whose hidden letters could not be compared', async t => {
+  const { copy, original, secretRow, compare } = await fixture(t, 'password123');
+  assert.equal((await compare(original)).report, 'This diagram still matches the code.');
+  await writeFile(path.join(copy, 'settings.js'), secretRow.replace('password123', 'password124') + '\nready();\n');
+  const result = await compare(copy);
+  assert.match(result.report, /1 box has hidden letters that could not be compared in this folder/u);
+  assert.match(result.report, /Pigments — Settings — settings\.js/u);
+  assert.doesNotMatch(result.report, /still matches|function|Paint —|Queue —/u);
+  clean(result, ['password123', 'password124']);
+  for (const html of result.html) {
+    assert.match(html, /3 OF 3 CHECKED/u);
+    assert.match(panel(html, 1), /hidden letters could not be compared/u);
+    assert.doesNotMatch(panel(html, 2), /could not be compared/u);
+    assert.match(html, /draw the diagram again/u);
+  }
+});
+
+test('EX17-01: an older box keeps its shape check and an explicitly unavailable fingerprint gives its own reason', async t => {
+  const { original, copy, drawing, secretRow } = await fixture(t, 'password123');
+  const html = await readFile(drawing, 'utf8');
+  // These are two distinct saved states: an old box with no entry and a draw
+  // that recognised the hidden lines but could not identify its folder.
+  function withoutFingerprint(missingFolder) {
+    return sealDrawing(html.replace(/(<template id="source-comparison">)([^<]+)(<\/template>)/u, (_, open, json, close) => {
+      const record = JSON.parse(json);
+      if (missingFolder) record.letters[1] = null;
+      else delete record.letters;
+      delete record.folder;
+      return open + JSON.stringify(record) + close;
+    }));
+  }
+  const older = withoutFingerprint(false);
+  const unavailable = withoutFingerprint(true);
+  for (const project of [original, copy]) {
+    const file = path.join(project, 'settings.js');
+    await writeFile(file, secretRow.replace('password123', 'password124') + '\nready();\n');
+    assert.equal((await compareDrawing(project, older)).message, 'This diagram still matches the code.');
+    const { message } = await compareDrawing(project, unavailable);
+    assert.match(message, /1 box has hidden letters that could not be compared letter by letter, because this diagram did not save/u);
+    assert.doesNotMatch(message, /project is not in the folder|still matches/u);
+    await writeFile(file, secretRow.replace('password123', 'hunter2') + '\nready();\n');
+    assert.match((await compareDrawing(project, older)).message, /^1 box has changed/u);
+  }
+});
 
 test('a copied project with its declared key still shows an unrelated edit and its new filename', async t => {
   const { original, copy, compare } = await fixture(t);
@@ -97,10 +178,13 @@ test('a copied project with its declared key still shows an unrelated edit and i
     assert.ok(html.match(/<p class="new-files">([\s\S]*?)<\/p>/u)?.[1].includes(filename));
   }
   assert.ok(copied.report.split('\n').includes(filename));
-  assert.equal(copied.report, local.report);
+  const localLines = local.report.split('\n');
+  assert.deepEqual(copied.report.split('\n'), [...localLines.slice(0, 2),
+    '1 box has hidden letters that could not be compared in this folder.', '1. Pigments — Settings — settings.js.',
+    ...localLines.slice(2), 'To check the hidden letters here, ask your agent: draw the diagram again.']);
 });
 
-test('moving a checked block containing a masked declaration in a copy retains its checked mark and new numbers', async t => {
+test('moving a checked block containing a masked declaration in a copy cannot prove the move, so it is compared where it was saved', async t => {
   const { original, copy, secretRow, compare } = await fixture(t);
   for (const project of [original, copy]) {
     await writeFile(path.join(project, 'settings.js'), '// heading\n' + secretRow + '\nready();\n');
@@ -110,14 +194,16 @@ test('moving a checked block containing a masked declaration in a copy retains i
   const local = await compare(original);
   const copied = await compare(copy);
   clean(copied, [exampleKey]);
-  assert.equal(copied.report, local.report);
+  // In the folder it was drawn in, the real letters prove the move and the mark stays.
+  assert.match(panel(local.html[0], 1), />CHECKED</u);
+  assert.ok(panel(local.html[0], 1).includes('>2</span><code>const token = "[hidden]";</code>'));
+  assert.notEqual(copied.report, local.report);
   assert.ok(copied.report.split('\n').includes(filename));
   for (const [index, html] of copied.html.entries()) {
+    // In a copied folder the real letters cannot prove the hidden line moved (round 4).
     const moved = panel(html, 1);
-    assert.equal(moved, panel(local.html[index], 1));
-    assert.match(moved, />CHECKED</u);
-    assert.ok(moved.includes('>2</span><code>const token = "[hidden]";</code>'));
-    assert.ok(moved.includes('>3</span><code>ready();</code>'));
+    assert.doesNotMatch(moved, />CHECKED</u);
+    assert.ok(moved.includes('>was</span><code>const token = "[hidden]";</code>'));
     assert.ok(panel(html, 2).includes('>now</span><code>' + editedLine + '</code>'));
   }
 });
@@ -200,7 +286,6 @@ test('a conflict between the current and saved mask has an explanation when it h
 test('a public call beside a private call with the same shape stays readable in an unchanged project and copy', async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'public-neighbour-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const reports = [];
   for (const declaration of ['environment', 'card list']) {
     const original = path.join(root, declaration);
     const copy = original + '-copy';
@@ -230,10 +315,15 @@ test('a public call beside a private call with the same shape stays readable in 
       await markDiagram(project, drawing, output);
       const html = await readFile(output, 'utf8');
       assert.ok(!html.includes(key));
-      reports.push({ report, readable: panel(html, 2).includes('>2</span><code>' + publicCall + '</code>') });
+      assert.ok(panel(html, 2).includes('>2</span><code>' + publicCall + '</code>'));
+      if (project === original) assert.equal(report, 'This diagram still matches the code.');
+      else assert.equal(report, [
+        '1 box has hidden letters that could not be compared in this folder.',
+        '1. Pigments — First shade — shades.js.',
+        'To check the hidden letters here, ask your agent: draw the diagram again.',
+      ].join('\n'));
     }
   }
-  assert.deepEqual(reports, Array(4).fill({ report: 'This diagram still matches the code.', readable: true }));
 });
 
 test('a rotated escaped dotenv value keeps its shorter decoded line hidden in copied code and filenames', async t => {
@@ -274,5 +364,15 @@ test('different private values can produce exactly the same portable comparison 
     assert.ok(JSON.parse(record).masks.length > 0);
     return record;
   }
-  assert.equal(await recordFor('marigold'), await recordFor('foxglove'));
+  // From round 4 a box with hidden letters also keeps a fingerprint of its real
+  // lines tied to the folder (the same kind its panel fingerprint already holds).
+  // Apart from those fingerprints, the record is the same for both values.
+  const portable = record => {
+    const parsed = JSON.parse(record);
+    assert.ok(Object.values(parsed.letters ?? {}).every(value => /^[0-9a-f]{64}$/u.test(value)));
+    delete parsed.letters;
+    delete parsed.folder;
+    return JSON.stringify(parsed);
+  };
+  assert.equal(portable(await recordFor('marigold')), portable(await recordFor('foxglove')));
 });

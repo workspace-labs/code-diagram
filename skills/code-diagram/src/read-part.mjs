@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import { buildOverview, checkOverviewParts, overviewLabel } from './overview.mjs';
 import { directoryIdentity, readSource } from './project-source.mjs';
+import { repeatedRange } from './source-ranges.mjs';
 import { Refusal } from './refusal.mjs';
 
 function isObject(value) {
@@ -146,20 +148,60 @@ export async function readPart(projectDir, list, redactor, details) {
     const label = proofLabel ?? (firstPage ? overviewLabel(card, index + 1) : cardLabel(card, index + 1, hide));
     const source = sources.get(card?.file);
     checkCard(card, label, source, hide, problems, firstPage);
-    if (source?.lines && (redactor?.unsafeDisplayPath?.(card.file) || (details && hide(card.file) !== card.file))) {
+    // Every page shows the exact path, so every page refuses one that masking would change.
+    if (source?.lines && (redactor?.unsafeDisplayPath?.(card.file) || hide(card.file) !== card.file)) {
       problems.push(`${label}: the file path contains a recognized secret and cannot be shown in the diagram.`);
     }
   }
   if (problems.length) {
     throw new Refusal(problems.map((reason, index) => `${index + 1}. ${reason}`).join('\n'));
   }
+  // Lines that stand more than once in their file can never prove a move later:
+  // a copy found elsewhere may be the other copy, not these lines moved.
   function withLines(card) {
     if (card.status === 'missing') return card;
-    return { ...card, lines: sources.get(card.file).lines.slice(card.startLine - 1, card.endLine) };
+    const lines = sources.get(card.file).lines.slice(card.startLine - 1, card.endLine);
+    return { ...card, lines, repeated: repeatedRange(sources.get(card.file).lines, lines) };
+  }
+  // An arrow's lines can be moved or copied. The neighbouring lines tell a real
+  // move from the same words still standing somewhere else.
+  const repeatedFiles = new Map();
+  function withNeighbours(proof) {
+    const lines = sources.get(proof.file).lines;
+    const result = withLines(proof);
+    // Two identical declarations can trade places without changing either row.
+    // Only their relationship agreements use this local revision of the file.
+    if (result.repeated) {
+      if (!repeatedFiles.has(proof.file)) {
+        repeatedFiles.set(proof.file, createHash('sha256').update(JSON.stringify([localIdentity, lines])).digest('hex'));
+      }
+      result.repeatedFile = repeatedFiles.get(proof.file);
+    }
+    return { ...result, before: lines[proof.startLine - 2] ?? null, after: lines[proof.endLine] ?? null };
+  }
+  // Include the preceding and following drawn function boundaries. A null
+  // anchor distinguishes the beginning/end of the file from any real line.
+  const functions = new Map();
+  for (const index of details?.functionProofs ?? []) {
+    const proof = details.proofs[index];
+    if (!functions.has(proof.file)) functions.set(proof.file, []);
+    functions.get(proof.file).push(proof);
+  }
+  function withGuards(proof) {
+    const lines = sources.get(proof.file).lines;
+    let previous = 0;
+    let next = lines.length + 1;
+    for (const other of functions.get(proof.file)) {
+      if (other.endLine < proof.startLine) previous = Math.max(previous, other.endLine);
+      if (other.startLine > proof.endLine) next = Math.min(next, other.startLine);
+    }
+    return { ...withNeighbours(proof),
+      head: [lines[previous - 1] ?? null, ...lines.slice(previous, proof.startLine - 1)],
+      tail: [...lines.slice(proof.endLine, next - 1), lines[next - 1] ?? null] };
   }
   const cards = input.map(withLines);
   const part = overview ? buildOverview(cards) : { name: list.part.name, cards };
   const result = { project: list.project, part, localIdentity };
-  if (details) result.proofs = details.proofs.map(withLines);
+  if (details) result.proofs = details.proofs.map((proof, index) => details.functionProofs.has(index) ? withGuards(proof) : withNeighbours(proof));
   return result;
 }

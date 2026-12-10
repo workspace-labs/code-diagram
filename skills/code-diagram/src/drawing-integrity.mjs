@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
+import { hasForeignContent } from './inert-drawing.mjs';
 import { Refusal } from './refusal.mjs';
 
 const originalSeal = /<template id="drawing-integrity">([^<]*)<\/template>\n/u;
 const markedSeal = /<template id="marked-integrity">([^<]*)<\/template>\n/u;
 const panels = /<aside class="panel" id="panel-(\d+)"[^>]*>[\s\S]*?<\/aside>/gu;
 const anchors = /<a\b([^>]*)>[\s\S]*?<\/a>/gu;
+const lookLinks = /<nav class="look-links"[\s\S]*?<\/nav>/u;
 const message = 'This diagram file was changed after it was drawn.';
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -46,6 +48,14 @@ function boxClaims(html, record) {
   return { claims, context: hash([record, title, body, unassigned]) };
 }
 
+// From 0.5.0 the seal also covers the whole file: head, styles, fonts, the
+// look switcher's words and the text after the saved record. Only the targets
+// of the links to the other looks change after sealing, when a marked copy gets
+// its new filenames.
+function shellHash(unsealed) {
+  return hash(unsealed.replace(lookLinks, nav => nav.replace(/ href="[^"]*"/gu, ' href=""')));
+}
+
 function savedRecord(html) {
   const entry = html.match(/<template id="source-comparison">([^<]*)<\/template>/u);
   if (entry) return JSON.parse(decode(entry[1]));
@@ -56,13 +66,30 @@ export function sealDrawing(html, marked = false) {
   html = html.replace(marked ? markedSeal : originalSeal, '');
   const record = savedRecord(html);
   if (!record?.skillVersion) return html;
-  const claims = boxClaims(html, record);
+  const claims = { ...boxClaims(html, record), shell: shellHash(html) };
   const manifest = JSON.stringify(claims);
   // Keep copies of labels inert, including markup or markup-like source text.
   const payload = Buffer.from(manifest).toString('base64url');
   const name = marked ? 'marked-integrity' : 'drawing-integrity';
   return html.replace('</head>', () => '<template id="' + name + '">' + hash(payload) + '.' +
     payload + '</template>\n</head>');
+}
+
+// A renamed fourth look carries its destination's Dark Clean filename in the
+// sealed head. A marked copy also contains the seal for its restored original.
+export function resealLook(html, original) {
+  const baseline = sealDrawing(original);
+  if (html === original) return baseline;
+  const originalEntry = baseline.match(originalSeal)[0];
+  return sealDrawing(html.replace(originalSeal, () => originalEntry), true);
+}
+
+// Called only after verifying the manifest. A released mark has no shell hash.
+export function hasReleasedMark(html) {
+  const entry = html.match(markedSeal);
+  if (!entry) return false;
+  const payload = entry[1].split('.')[1];
+  return JSON.parse(Buffer.from(payload, 'base64url')).shell === undefined;
 }
 
 export function unsealMarkedDrawing(html) {
@@ -95,7 +122,15 @@ export function assertDrawingIntact(html) {
     current.delete(box.number);
   }
   for (const number of current.keys()) altered.push('Box ' + number + '.');
-  if (altered.length || expected.claims.length !== actual.claims.length || expected.context !== actual.context) {
+  // Seals from 0.2.0 to 0.4.0 cover the boxes and visible drawing only. For
+  // every seal, a script or a link to another place was added by someone else.
+  const visibleChange = altered.length || expected.claims.length !== actual.claims.length || expected.context !== actual.context;
+  if (hasForeignContent(html)) altered.push('It now holds something the drawing tool never writes, such as a script or a link to another place.');
+  else if (!visibleChange && expected.shell !== undefined &&
+      expected.shell !== shellHash(html.replace(marked ? markedSeal : originalSeal, ''))) {
+    altered.push('Text outside its boxes was changed.');
+  }
+  if (visibleChange || altered.length) {
     throw new Refusal([message, ...altered.map((line, i) => (i + 1) + '. ' + line)].join('\n'));
   }
 }
