@@ -32,7 +32,8 @@ export function registerPart(kind, data, register) {
   const add = (role, item, title = item.title, words = item.description, of, owners = []) => {
     if (of === undefined && !owners.length) return register(item, title, words, [kind + ':' + role], [kind + ':' + role]);
     return register(item, title, words, [kind + ':' + role, of ?? null, owners.map(owner => identity(...owner))],
-      [kind + ':' + role, of ?? null, owners.map(([name, owner]) => anchor(name, owner))]);
+      [kind + ':' + role, of ?? null, owners.map(([name, owner]) => anchor(name, owner))],
+      kind === 'keys' ? owners[0][1] : undefined);
   };
   if (kind === 'frontend') {
     for (const piece of data.shared) add('shared', piece);

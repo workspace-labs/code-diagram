@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0 — 2026-12-10
+
+- New drawings replace the old hidden-letter fingerprints with fingerprints protected by a random key kept in `~/.code-diagram/` on the owner’s computer. Back up that folder to preserve comparisons in the original project folder. On another computer or after loss of the key, the check identifies hidden letters it could not compare. A drawing made when the key cannot be stored uses a temporary key and keeps its visible-code comparisons. Earlier drawings keep their existing comparison rules.
+- New drawings hide values supplied to recognized secret names in web addresses, including in saved comparison data and lines sent to a reader. If an older drawing shows such a value, you can still open and check it. Draw it again before marking it, sending changed boxes to a reader or applying the reader’s agreements. An old drawing also needs a redraw if a heading matches a newly recognized secret and the older file cannot tell who wrote that heading.
+- New drawings replace the saved text beyond a function panel’s opening excerpt with fingerprints. The tool still detects a change there and asks for a redraw.
+- Draw, mark and apply require a save folder outside the project. Mark and apply check that the four looks belong together.
+- Source panels and second readings keep ordinary code readable when the tool can establish which private text to hide.
+- On End to end, a source panel shows the saved lines behind arrows when those lines are missing from the card panels.
+- When handing over files, the agent asks the owner to inspect new source lines before sharing them.
+
+- A file that got shorter is reported as changed. A reader can check an ordinary box against the current lines that remain.
+- When the tool finds none of the cited paths, it lists possible reasons, including renamed files or a different folder. It used to say the diagram came from another project. Shared names alone still cannot identify a project.
+- A check that cannot compare the file exits with a failure. A completed check still succeeds when it finds changed boxes or new files.
+- The agreement message now says which lines the fresh reader read, including lines supplied for a second check. It used to imply that the reader opened every file.
+- A deeper drawing can keep a second reading in the same project folder even when the comparison hid more of the cited lines than the drawing shows. Keyed drawings also need the original key to carry that hidden evidence forward. Editing those lines again requires another reading.
+- After going back to 0.5.0, a keyed drawing’s hidden evidence can give the same warning as a copied project folder. A fresh 0.5.0 drawing uses that version’s comparison rules. A fully checked drawing can also require a redraw if the two versions hide different words. In the price example, 0.5.0 treats a closing brace as private, reports changes and refuses to mark the drawing. Draw it again with 0.5.0. Mohammad chose to keep the readable code on Claude’s recommendation, 2026-12-10.
+
 ## 0.5.0 — 2026-12-10
 
 - A function on a deeper page that changed is never shown as **CHECKED**. A change inside it, or in the lines between it and the next drawn function (or the start or end of its file), asks for its deeper page to be drawn again. This catches a function that grew or shrank, including a decorator added above it.

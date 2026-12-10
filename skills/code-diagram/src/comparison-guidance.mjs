@@ -1,9 +1,8 @@
-import { noInventory } from './code-inventory.mjs';
-
 export const panelGuidance = {
   changed: 'The code behind this box is different from when the diagram was drawn, so its words may no longer be true. Ask your agent: check the changed boxes again.',
   moved: 'Nothing to do. The code only moved; the lines are the same.',
   lost: 'The file this box read is not where it was. Do not rely on this box. Ask your agent: draw the diagram again.',
+  empty: 'This file is empty. Draw this box again when it has lines to read.',
   function: 'This function changed and may have grown or shrunk, so its saved lines may no longer hold all of it. Ask your agent: draw its deeper page again.',
   unverified: 'This mark comes from the saved drawing. The hidden letters could not be compared here.',
 };
@@ -12,7 +11,7 @@ export const functionGuidance = 'A changed function may have grown or shrunk. As
 export const newFileGuidance = 'If a file matters, ask your agent: draw the diagram again.';
 
 export function hasNewFiles(report) {
-  return report.length > 0 && report[0] !== noInventory;
+  return /^\d+ files? (?:is|are) new /u.test(report[0] ?? '');
 }
 
 // The count strip and the command answer give the owner the same next steps.
@@ -20,6 +19,8 @@ export const arrowGuidance = 'An arrow on End to end may no longer be true. Ask 
 
 // A fingerprint can identify a changed range without identifying a line.
 export const noteSentence = {
+  empty: 'The file is now empty.',
+  shorter: 'The file ends before the full saved passage fits.',
   head: 'The lines before this function changed, so it may have grown or shrunk.',
   boundary: 'The lines after this function changed, so it may have grown or shrunk.',
   hidden: 'A hidden value in this function changed. Its letters are not shown.',
@@ -41,6 +42,7 @@ export function unverifiedLine(unverified) {
   if (head) sentences.push(head + (head === 1 ? ' function' : ' functions') +
     ' could not be checked for changes above the saved lines, because this earlier drawing did not record them.');
   for (const [reason, why] of [
+    ['key', 'the original comparison key is unavailable on this computer'],
     ['folder', 'the project is not in the folder where the diagram was drawn'],
     ['missingLetters', 'this diagram did not save a usable comparison for those letters in the drawing folder'],
     ['unknownFolder', 'the current project folder could not be identified'],
@@ -70,7 +72,11 @@ export function unverifiedGuidance(unverified) {
 
 export function guidanceLines(changes, moved, lost, newFiles, newFileLine = 'New files are on no page. ' + newFileGuidance, arrows, unverified = []) {
   const lines = [];
-  if (changes.some(box => !box.endMoved)) lines.push('Changed boxes may no longer describe the code. Ask your agent: check the changed boxes again.');
+  const needKey = changes.filter(box => box.readingNeedsKey).map(box => box.number);
+  if (needKey.length) lines.push('Restore the comparison key or draw again before requesting a new reading for ' +
+    (needKey.length === 1 ? 'box ' : 'boxes ') + needKey.join(', ') + '.');
+  if (changes.some(box => !box.endMoved && !box.readingNeedsKey && box.note !== 'empty')) lines.push('Changed boxes may no longer describe the code. Ask your agent: check the changed boxes again.');
+  if (changes.some(box => !box.endMoved && box.note === 'empty')) lines.push('For a box whose file is empty, draw it again when it has lines to read.');
   if (changes.some(box => box.endMoved)) lines.push(functionGuidance);
   if (lost.length) lines.push('Some boxes lost their files. Do not rely on those boxes. Ask your agent: draw the diagram again.');
   if (arrows?.changed.length || arrows?.lost.length || arrows?.unverified?.length) lines.push(arrowGuidance);

@@ -19,15 +19,16 @@ export function readConnections(record, html, unreadable) {
   const saved = record.connections ?? [];
   if (!Array.isArray(saved)) throw unreadable();
   const arrows = saved.map((entry, i) => {
-    const { ends, from, to, file, startLine, lines, around, repeated, letters } = entry ?? {};
+    const { ends, from, to, file, startLine, lines, around, maskedAround, repeated, letters } = entry ?? {};
     if (!Array.isArray(ends) || ends.length !== 2 || !ends.every(end => typeof end === 'string') ||
         typeof from !== 'string' || typeof to !== 'string' || !validPath(file) ||
         !Number.isSafeInteger(startLine) || startLine < 1 || !Array.isArray(lines) || !lines.length ||
         !lines.every(line => typeof line === 'string') || typeof around !== 'string' || !/^[0-9a-f]{64}$/u.test(around) ||
+        (maskedAround !== undefined && !/^[0-9a-f]{64}$/u.test(maskedAround)) ||
         typeof repeated !== 'boolean' || !(letters === undefined || letters === null || /^[0-9a-f]{64}$/u.test(letters))) throw unreadable();
     // Negative numbers keep the arrows apart from every box in the saved masks.
     return { number: -1 - i, page: 'End to end', title: from + ' → ' + to, ends, from, to, file, startLine,
-      was: lines, around, repeated, letters, visibleLineCount: lines.length };
+      was: lines, around, maskedAround, repeated, letters, visibleLineCount: lines.length };
   });
   // Older drawings can display a citation without saving the arrow evidence.
   // A box on the same lines cannot supply the arrow's original neighbours.
@@ -43,7 +44,7 @@ export function readConnections(record, html, unreadable) {
   return { arrows, unsaved: unsaved.size };
 }
 
-export function compareConnections(arrows, sources, masks, hide, compareLetters = () => 'missingLetters') {
+export function compareConnections(arrows, sources, masks, hide, compareLetters = () => 'missingLetters', compareAround) {
   const changed = [];
   const lost = [];
   const unverified = [];
@@ -55,13 +56,14 @@ export function compareConnections(arrows, sources, masks, hide, compareLetters 
       startLine: arrow.startLine, endLine: arrow.startLine + end - 1 };
     const differs = at => arrow.was.flatMap((line, offset) => {
       const row = at + offset;
+      if (row >= source.lines.length) return [];
       return source.lines[row] !== line || masks.hiddenChange(arrow, offset, row, source.lines[row]) ? [row + 1] : [];
     });
     const fits = at => source && at >= 0 && at + end <= source.lines.length;
     // The same lines at a new place count as moved only when they stood once in
     // the file then and now, the lines around them moved too, and no hidden span changed.
     const neighboursHold = at => fingerprint([at === 0 ? null : source.lines[at - 1],
-      at + end === source.lines.length ? null : source.lines[at + end]]) === arrow.around;
+      at + end === source.lines.length ? null : source.lines[at + end]]) === (arrow.maskedAround ?? arrow.around);
     const hidden = arrow.letters !== undefined || showsHidden(arrow.was);
     if (fits(old) && !differs(old).length) {
       const result = hidden ? compareLetters(arrow, old) : 'same';
@@ -70,13 +72,29 @@ export function compareConnections(arrows, sources, masks, hide, compareLetters 
       continue;
     }
     let location = source && locateRange(source, arrow.was, arrow.startLine, { canMove: !arrow.repeated });
-    if (location?.exact && location.start !== old && hidden && compareLetters(arrow, location.start) !== 'same') {
-      location = locateRange(source, arrow.was, arrow.startLine, { canMove: false });
+    if (location?.exact && location.start !== old && hidden) {
+      const movedLetters = compareLetters(arrow, location.start);
+      if (movedLetters === 'key' && neighboursHold(location.start) && !differs(location.start).length) {
+        unverified.push(safe);
+        continue;
+      }
+      if (movedLetters !== 'same') location = locateRange(source, arrow.was, arrow.startLine, { canMove: false });
     }
-    if (location?.exact && neighboursHold(location.start) && !differs(location.start).length) continue;
+    if (location?.exact && neighboursHold(location.start) && !differs(location.start).length) {
+      const around = arrow.maskedAround ? compareAround(arrow, location.start) : 'same';
+      if (around === 'same') continue;
+      if (around !== 'different') {
+        unverified.push(safe);
+        continue;
+      }
+    }
     const at = location && !(location.exact && location.start !== old) ? location.start : fits(old) ? old : undefined;
-    if (at === undefined) {
+    if (!source) {
       lost.push(safe);
+      continue;
+    }
+    if (at === undefined || at + end > source.lines.length) {
+      changed.push({ ...safe, rangeMissing: true });
       continue;
     }
     // A copy that cannot prove a move is named at all of its lines.
@@ -108,6 +126,10 @@ export function connectionLines({ changed, lost, unsaved, unverified = [], all }
   if (changed.length) {
     lines.push(changed.length + (changed.length === 1 ? ' arrow on End to end has' : ' arrows on End to end have') + ' changed since this diagram was drawn.');
     for (const [i, arrow] of changed.entries()) {
+      if (arrow.rangeMissing) {
+        lines.push(label(arrow, i) + ', saved at ' + savedRange(arrow) + '. The file no longer holds the full cited passage at those lines.');
+        continue;
+      }
       const where = arrow.hiddenSpan ? savedRange(arrow) : lineList(arrow.lineNumbers);
       lines.push(label(arrow, i) + ', ' + where + (arrow.estimated ? ' (possible new location).' : '.'));
     }

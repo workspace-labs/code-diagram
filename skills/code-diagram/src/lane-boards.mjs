@@ -51,7 +51,7 @@ function pieces(kind, data) {
       key:[['step','step'],...(questions ? [['question','question'],['stop','stops here']] : []),
         ...(questions < data.length ? [['open','no check']] : []),['result','comes back'],['on','goes on'],
         ...(questions ? [['no','a check said no']] : [])],
-      counts:[count(data.length,'door'),questions+' with a check',(data.length-questions)+' with no sign-in check',count(questions,'red stop')]};
+      counts:[count(data.length,'door'),questions+' with a check',(data.length-questions)+' with no check',count(questions,'red stop')]};
   }
   const locations = new Map();
   data.forEach(r => locations.set(r.location.title, (locations.get(r.location.title) ?? 0) + 1));

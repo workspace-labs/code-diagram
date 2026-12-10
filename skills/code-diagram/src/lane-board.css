@@ -24,8 +24,8 @@
 .lane-across { grid-row:1; grid-column:var(--from)/var(--to); }
 .lane-drop { grid-row:2; grid-column:var(--from)/var(--to); height:19px; color:var(--color-error); }
 .lane-wire b { background:var(--page); position:absolute; font-size:11px; font-weight:600; line-height:1; z-index:1; }
-.lane-across b { left:4px; bottom:calc(50% + 3px); color:var(--color-works); }
-.lane-drop b { left:calc(50% + 6px); top:3px; }
+.lane-across b { left:4px; bottom:calc(50% + 3px); color:var(--part-ink,var(--color-works)); }
+.lane-drop b { left:calc(50% + 6px); top:3px; color:var(--part-ink,var(--color-error)); }
 .lane-stroke,.lane-tip { position:absolute; display:block; pointer-events:none; }
 .lane-across .lane-stroke { left:0; right:3px; top:50%; height:1.5px; background:currentColor; }
 .lane-drop .lane-stroke { width:1.5px; left:50%; top:0; bottom:3px; background:currentColor; }

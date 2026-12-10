@@ -60,7 +60,7 @@ export function renderBoard(graph, original, hand) {
     if (entry) {
       const p = entry.proof;
       const targetTitle = escape(original(entry.to).title);
-      line = '<span role="img" aria-label="Opens Screen: '+targetTitle+'" class="board-drop board-item '+classes(ref)+'" data-screen="'+targetTitle+'" data-from="'+escape(ref)+'" data-to="'+escape(entry.to)+'"'+
+      line = '<span aria-hidden="true" class="board-drop board-item '+classes(ref)+'" data-screen="'+targetTitle+'" data-from="'+escape(ref)+'" data-to="'+escape(entry.to)+'"'+
         (p ? ' data-file="'+escape(p.file)+'" data-start-line="'+p.startLine+'" data-end-line="'+p.endLine+'"' : '')+'></span>';
     }
     return '<div class="board-person-slot">'+box(ref,'person')+line+'</div>';

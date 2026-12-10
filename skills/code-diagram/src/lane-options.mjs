@@ -1,3 +1,5 @@
+import { appendDescription } from './word-origins.mjs';
+
 // A row number points into the existing proven list. It never becomes a label,
 // a source location or an HTML id. Agent names describe the grouping only.
 export function prepareLaneOptions(kind, input, rawPage, helpers) {
@@ -89,7 +91,7 @@ export function bindLaneClaims(pages) {
           : kind === 'api' ? pages.api[index].door.title : pages.keys[index].key.title;
         const place = kind === 'api' ? (region === 'side' ? 'Check for' : 'Door')
           : kind === 'backend' ? 'Path' : 'Key';
-        options.extra[ref.extra - 1].description += ' ' + place + ': ' + title + '.';
+        appendDescription(options.extra[ref.extra - 1], [' ' + place + ': ', '.'], title);
       }
     }
   }

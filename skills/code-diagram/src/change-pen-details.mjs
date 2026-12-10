@@ -5,11 +5,8 @@ function collectDetails(changes, placements) {
   const numbers = new Map();
   const rows = new Map();
   for (const { proof, number, target } of placements) {
-    if (numbers.has(proof)) {
-      numbers.get(proof).push(number);
-      continue;
-    }
-    numbers.set(proof, [number]);
+    if (!numbers.has(proof)) numbers.set(proof, []);
+    numbers.get(proof).push(number);
     const box = changes.get(proof);
     const start = box.newStartLine ?? box.startLine;
     for (const line of box.lineNumbers) {

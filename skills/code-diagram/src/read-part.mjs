@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { keyedEvidence, privateFingerprint } from './hidden-evidence.mjs';
 import { realpath } from 'node:fs/promises';
 import { buildOverview, checkOverviewParts, overviewLabel } from './overview.mjs';
 import { directoryIdentity, readSource } from './project-source.mjs';
@@ -156,6 +156,8 @@ export async function readPart(projectDir, list, redactor, details) {
   if (problems.length) {
     throw new Refusal(problems.map((reason, index) => `${index + 1}. ${reason}`).join('\n'));
   }
+  const directory = localIdentity;
+  if (redactor) localIdentity = await keyedEvidence(root, directory, true);
   // Lines that stand more than once in their file can never prove a move later:
   // a copy found elsewhere may be the other copy, not these lines moved.
   function withLines(card) {
@@ -173,7 +175,9 @@ export async function readPart(projectDir, list, redactor, details) {
     // Only their relationship agreements use this local revision of the file.
     if (result.repeated) {
       if (!repeatedFiles.has(proof.file)) {
-        repeatedFiles.set(proof.file, createHash('sha256').update(JSON.stringify([localIdentity, lines])).digest('hex'));
+        const hasHidden = redactor && lines.some((line, index) =>
+          redactor.redactLine(proof.file, index + 1, line) !== line);
+        repeatedFiles.set(proof.file, privateFingerprint(hasHidden ? localIdentity : directory, lines));
       }
       result.repeatedFile = repeatedFiles.get(proof.file);
     }

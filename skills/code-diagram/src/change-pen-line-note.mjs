@@ -21,6 +21,7 @@ function quote(change, line) {
 
 export function lineChangeSentence(was, now, hiddenChanged) {
   // Both strings have already passed through the drawing's hiding rules.
+  if (was === null) return 'The previous line was not saved.';
   if (hiddenChanged) return 'A hidden value changed.';
   const [before, after] = differingText(was, now);
   if (!before && !after) return 'Only the spacing changed.';

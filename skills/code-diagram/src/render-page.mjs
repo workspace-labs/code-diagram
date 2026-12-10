@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { makeCardChecks } from './card-checks.mjs';
-import { checkMark, checkStrip, checkNote } from './check-drawing.mjs';
+import { checkBanner, checkBannerStyle, checkMark, checkNote } from './check-drawing.mjs';
 import { boardCardTilesCss, handInkCss } from './hand-ink.mjs';
 import { registerPart } from './part-panel-order.mjs';
 import { boardContext } from './part-board-frame.mjs';
@@ -10,6 +10,8 @@ import { endCatalog } from './end-model.mjs';
 import { renderBoard } from './board-drawing.mjs';
 import { boardDescription } from './board-model.mjs';
 import { renderEnd } from './end-drawing.mjs';
+import { branchList } from './end-elements.mjs';
+import { inspectArrowLines } from './arrow-evidence.mjs';
 import { sealDrawing } from './drawing-integrity.mjs';
 import { darkNameRecord } from './look-set.mjs';
 import { renderDiagramStamp, skillVersion } from './diagram-stamp.mjs';
@@ -90,7 +92,7 @@ function functionGroups(groups, drawFunction) {
   ).join('\n');
 }
 
-function scrollingSections(part, pages, overview, panels, checks, hand, record, cite) {
+function scrollingSections(part, pages, overview, panels, checks, hand, record, cite, origins) {
   let cardIndex = part.cards.length;
   // Identity distinguishes two boxes even when their titles and evidence match.
   const originals = new Map();
@@ -104,10 +106,12 @@ function scrollingSections(part, pages, overview, panels, checks, hand, record, 
   const returns = new Map();
   const copies = new Map();
   // `role` goes into the agreement fingerprint; `place` is saved for the reader.
-  function register(index, item, title, description, page, boardOnly = false, role, place = role) {
+  function register(index, item, title, description, page, boardOnly = false, role, place = role, keyOwner) {
     const number = index + 1;
-    record(number, page, item.proof, place);
-    const check = checks.card(number, title, description || title, item.proof, role);
+    if (item.projectSpans) (origins.claims ??= {})[number] = item.projectSpans;
+    const check = checks.card(number, title, description || title, item.proof, role, page, keyOwner);
+    const keyReading = check.keyWords && [originals.get(keyOwner).number, check.keyWords];
+    record(number, page, item.proof, check.claim, place, keyReading);
     originals.set(item, { ...item, title, description: description || item.proof.file, number, checked: check.checked, panelId: 'panel-' + number });
     details.push({ index, item, title, description: description || title, check, boardOnly });
   }
@@ -116,7 +120,10 @@ function scrollingSections(part, pages, overview, panels, checks, hand, record, 
     : 'The parts checked in this project.';
   const sections = [[part.name, overviewSummary, overview]];
   for (const [kind, name] of shapes) {
-    if (pages[kind]) registerPart(kind, pages[kind], (item, title, words, role, place) => register(cardIndex++, item, title, words, name, false, role, place));
+    if (pages[kind]) registerPart(kind, pages[kind], (item, title, words, role, place, keyOwner) => {
+      if (kind === 'frontend' && role?.[0] === 'frontend:opens' && !item.label) (origins.opens ??= []).push(cardIndex + 1);
+      register(cardIndex++, item, title, words, name, false, role, place, keyOwner);
+    });
   }
   // End to end cards keep the numbers issued before any part was opened deeper.
   for (const card of board?.cards ?? []) {
@@ -163,7 +170,7 @@ function scrollingSections(part, pages, overview, panels, checks, hand, record, 
     const arrows = [...graph.edges, ...(board ? [...board.entries, ...board.starts] : [])];
     for (const { from, to, proof } of arrows) if (proof) cite(from, to, title(from), title(to), proof);
     const drawing = board ? renderBoard(graph,original,hand) : renderEnd(graph,original,hand);
-    sections.push(['End to end', 'Follow a request from the person who starts it to its result.', drawing, ' end-page']);
+    sections.push(['End to end', 'Follow a request from the person who starts it to its result.', drawing + branchList(graph, original), ' end-page']);
   }
   return sections.map(([name, summary, content, extraClass = ''], index) => {
     const n = index + 1;
@@ -180,12 +187,12 @@ function scrollingSections(part, pages, overview, panels, checks, hand, record, 
   }).join('\n');
 }
 
-export async function renderPage({ project, part, pages, privateNames, maskRows, pathFingerprints, folder }, version, agreed = [], look = {}) {
+export async function renderPage({ project, part, pages, privateNames, maskRows, pathFingerprints, folder, keyedLocation, wordOrigins }, version, agreed = [], look = {}) {
   const hand = look.style === 'by-hand';
   const classes = [look.colour === 'light' && 'light', hand && 'by-hand'].filter(Boolean).join(' ');
   const checks = makeCardChecks(agreed);
   const firstCards = part.cards.map((card, index) => card.status === 'missing' ? card : {
-    ...card, check: checks.card(index + 1, card.title, card.description, card),
+    ...card, check: checks.card(index + 1, card.title, card.description, card, undefined, part.name),
   });
   const [css, font, license, overviewCss, checkCss, lookCss, controlsCss, handCss, handTypeCss, handRoutedCss] = await Promise.all([
     readFile(new URL('./diagram.css', import.meta.url), 'utf8'),
@@ -210,8 +217,10 @@ export async function renderPage({ project, part, pages, privateNames, maskRows,
   // The panel already holds its title, fingerprint and redacted source. Save only
   // what a later comparison cannot recover from those visible lines.
   const pageBoxes = new Map();
-  const tails = {};
+  const unseen = {};
   const roles = {};
+  const readerClaims = {};
+  const keyReadings = {};
   const functions = {};
   const copies = [];
   const letters = {};
@@ -226,38 +235,46 @@ export async function renderPage({ project, part, pages, privateNames, maskRows,
       usedMasks.get(file).set(n, masks.get(n));
     }
   }
-  function record(number, page, proof, role) {
+  function record(number, page, proof, claim, role, keyReading) {
     if (!pageBoxes.has(page)) pageBoxes.set(page, []);
     pageBoxes.get(page).push(number);
+    readerClaims[number] = claim;
+    if (keyReading) keyReadings[number] = keyReading;
     if (role) roles[number] = role;
     if (proof.functionEnd) functions[number] = proof.functionEnd;
     if (proof.repeated) copies.push(number);
-    if (proof.letters !== undefined) letters[number] = proof.letters;
-    if (proof.comparisonTail) tails[number] = proof.comparisonTail;
-    const count = proof.lines.length + (proof.comparisonTail?.length ?? 0);
+    const bodyLetters = proof.unseen ? proof.openingLetters : proof.letters;
+    if (bodyLetters !== undefined) letters[number] = bodyLetters;
+    if (proof.unseen) unseen[number] = proof.unseen;
+    const count = proof.functionLineCount ?? proof.lines.length;
     keepMasks(proof.file, proof.startLine, count);
   }
   // The arrow has its own ends and redraw advice, even when a box cites these lines.
   function cite(fromRef, toRef, from, to, proof) {
     if (connections.some(arrow => arrow.ends[0] === fromRef && arrow.ends[1] === toRef)) return;
     connections.push({ ends: [fromRef, toRef], from, to, file: proof.file, startLine: proof.startLine, lines: proof.lines,
-      around: proof.around, repeated: Boolean(proof.repeated), ...(proof.letters !== undefined && { letters: proof.letters }) });
+      around: proof.around, ...(proof.maskedAround && { maskedAround: proof.maskedAround }), repeated: Boolean(proof.repeated), ...(proof.letters !== undefined && { letters: proof.letters }) });
     keepMasks(proof.file, proof.startLine, proof.lines.length);
   }
   firstCards.forEach((card, index) => {
-    if (card.status !== 'missing') record(index + 1, part.name, card);
+    if (card.status !== 'missing') record(index + 1, part.name, card, card.check.claim);
   });
   const panels = firstCards.flatMap((card, index) => card.status === 'missing' ? [] : [panel(card, index)]);
-  const content = pages ? scrollingSections(part, pages, cards, panels, checks, hand, record, cite) : `<h2>${text(part.name)}</h2>
+  const origins = { ...wordOrigins };
+  const content = pages ? scrollingSections(part, pages, cards, panels, checks, hand, record, cite, origins) : `<h2>${text(part.name)}</h2>
     ${hint ? `<p class="hint">${hint}</p>` : ''}
     ${cards}`;
   const pageKeyNames = (pages?.keys ?? []).map(row => row.key.title);
   // The Keys page names and the privateNames list stay apart, so a later
   // comparison hides exactly what this drawing hid. Boxes whose lines stood more
   // than once in their file are listed: a copy found later cannot prove a move.
-  const comparison = { skillVersion, pathFingerprints, pages: [...pageBoxes], keys: pageKeyNames, pageKeys: true, tails,
-    masks: Array.from(usedMasks, ([file, rows]) => [file, [...rows]]), copies };
+  const comparison = { skillVersion, pathFingerprints, pages: [...pageBoxes], keys: pageKeyNames, pageKeys: true, tails: {},
+    masks: Array.from(usedMasks, ([file, rows]) => [file, [...rows]]), copies, readerClaims };
+  if (wordOrigins || Object.keys(origins).length) comparison.wordOrigins = origins;
+  if (look.drawingId) comparison.drawingId = look.drawingId;
+  if (Object.keys(unseen).length) comparison.unseen = unseen;
   if (privateNames?.length) comparison.privateNames = privateNames;
+  if (Object.keys(keyReadings).length) comparison.keyReadings = keyReadings;
   if (Object.keys(roles).length) comparison.roles = roles;
   if (connections.length) comparison.connections = connections;
   if (Object.keys(functions).length) comparison.functions = functions;
@@ -265,7 +282,12 @@ export async function renderPage({ project, part, pages, privateNames, maskRows,
   // folder they were drawn in.
   if (Object.keys(letters).length) comparison.letters = letters;
   const hiddenGuard = Object.values(functions).some(fn => fn.headLetters !== undefined || fn.tailLetters !== undefined);
-  if ((hiddenGuard || Object.keys(letters).length || connections.some(arrow => arrow.letters !== undefined)) && folder) comparison.folder = folder;
+  const privateEvidence = hiddenGuard || Object.keys(letters).length || pathFingerprints?.some(entry => typeof entry === 'object') ||
+    connections.some(arrow => arrow.letters !== undefined || arrow.maskedAround);
+  if (privateEvidence && folder) comparison.folder = folder;
+  // A wholly public drawing needs no identifying tag. It still records which
+  // scheme to use if a second reading introduces its first hidden letters.
+  if (keyedLocation) comparison.keyedLocation = privateEvidence ? keyedLocation : true;
   const styles = ['scrolling.css', 'page-shapes.css'];
   if (pages?.frontend) styles.push('frontend.css');
   if (pages?.backend) styles.push('backend.css');
@@ -282,7 +304,7 @@ export async function renderPage({ project, part, pages, privateNames, maskRows,
   if (pages?.frontend || pages?.database) boardStyles.push('graph-boards.css');
   const boardCss = (await Promise.all(boardStyles.map(file =>
     readFile(new URL(file, import.meta.url), 'utf8')))).join('\n');
-  return sealDrawing(`<!doctype html>
+  return sealDrawing(inspectArrowLines(`<!doctype html>
 <html lang="en"${classes ? ` class="${classes}"` : ''}>
 <head>
   <meta charset="utf-8">${darkNameRecord(look.darkName)}
@@ -296,16 +318,17 @@ export async function renderPage({ project, part, pages, privateNames, maskRows,
     }
     ${css}${overviewCss}${scrollCss}${boardPenCss}${checkCss}${lookCss}${controlsCss}${hand ? handInkCss + handCss + handTypeCss + handRoutedCss : ''}${boardCss}
   </style>
+${checkBannerStyle}
 </head>
 <body>
   <header>${look.links ?? ''}<h1>${text(project)} <span>— how it works inside</span></h1>${version ? renderDiagramStamp(version) : ''}</header>
   <main${pages ? ' class="scrolling"' : ''}>
-    ${checkStrip(checks.finish())}${content}
+    ${checkBanner(checks.finish())}${content}
   </main>
   ${panels.join('\n')}
   <template id="source-comparison">${text(JSON.stringify(comparison))}</template>
   <template id="${hand ? 'patrick-hand' : 'outfit'}-license"><pre>${text(license)}</pre></template>
 </body>
 </html>
-`);
+`, connections));
 }

@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { graphBadgeStyles } from './graph-badge-styles.mjs';
 import { sealDrawing, unsealMarkedDrawing } from './drawing-integrity.mjs';
-import { checkMark, checkNote, checkStrip } from './check-drawing.mjs';
+import { allAgreed, checkMark, checkNote, checkStrip } from './check-drawing.mjs';
 import { guidanceLines, hasNewFiles, newFileGuidance, noteSentence, panelGuidance, unverifiedLine } from './comparison-guidance.mjs';
 import { addChangePen, removeChangePen } from './change-pen.mjs';
 import { addChangePenDetails, removeChangePenDetails } from './change-pen-details.mjs';
 import { connectionLines } from './connection-comparison.mjs';
+import { writeMarkedRowMasks } from './source-mask-words.mjs';
 
 const styles = readFileSync(new URL('./marked-drawing.css', import.meta.url), 'utf8');
 const legend = '<li class="changed-key"><i aria-hidden="true"></i>Changed since the drawing</li>';
@@ -70,21 +71,33 @@ function lostPanel(panel, box) {
 function markPanel(panel, change) {
   const start = change.newStartLine ?? change.startLine;
   const delta = start - change.startLine;
+  const shorter = change.now.length < change.was.length;
   const differences = new Set(change.lineNumbers);
   // A range fingerprint cannot identify an individual changed line or word.
   const notes = change.note ? ['<p class="change-note">' + text(noteSentence[change.note]) + '</p>'] : [];
   const pairs = notes.concat(change.lineNumbers.map(n => {
     const i = n - start;
     return '<p class="file">Line ' + n + '</p><pre tabindex="0" aria-label="The line before and now">' +
-      sourceRow('was', text(change.was[i])) + '\n' + sourceRow('now', text(change.now[i]), true) + '</pre>';
+      sourceRow('was', change.was[i] === null ? 'Previous line was not saved.' : text(change.was[i])) + '\n' + sourceRow('now', text(change.now[i]), true) + '</pre>';
   }));
   const locationNote = change.estimated ? 'Compared at a possible new location.' : 'Compared at the saved line numbers.';
   // A guard comparison names a region, not a changed source line.
   const location = change.note === 'head' || change.note === 'boundary' ? '' : '<p>' + locationNote + '</p>';
-  const block = '<section class="what-changed"><h3>What changed</h3>' + location + pairs.join('') + '</section>';
+  // Keep the saved excerpt intact when some rows disappeared. Showing it
+  // under a current-lines heading would give deleted rows new line numbers.
+  const remaining = shorter && change.now.length
+    ? '<h3>The current lines</h3><pre tabindex="0" aria-label="Current source lines">' +
+      change.now.slice(0, change.visibleLineCount).map((line, i) => sourceRow(start + i, text(line), true)).join('\n') + '</pre>' : '';
+  const block = '<section class="what-changed"><h3>What changed</h3>' + (change.now.length ? location : '') + pairs.join('') + remaining + '</section>';
   const note = change.checked
     ? 'A fresh agent agreed with this box before the change. Nobody has read it since.'
     : 'Nobody checked the words above before the change. Nobody has read the changed lines since.';
+  if (shorter) {
+    return panel.replace(' tabindex="-1"', ' data-before="' + (change.checked ? 'checked' : 'found-only') + '" tabindex="-1"')
+      .replace(markPattern, guidePanel(changedPanelMark, change.endMoved ? 'function' : change.now.length ? 'changed' : 'empty'))
+      .replace('<section><h3>The real lines</h3>', () => block + '<section><h3>The lines as they were</h3>')
+      .replace(/<p class="check-note">[^<]*<\/p>/u, '<p class="check-note">' + note + '</p>');
+  }
   const positioned = delta ? relocatePanel(panel, change) : panel;
   const updated = sourceRows(positioned, (row, n) => differences.has(n)
     ? sourceRow(n, text(change.now[n - start]), true) : row);
@@ -117,10 +130,14 @@ function markAnchors(html, changes, missing, relocated) {
     const id = anchorNumber(attrs);
     const box = changes.get(id) ?? relocated.get(id);
     if (!box) return anchor;
-    if (box.newStartLine !== undefined) inner = shiftCardRange(inner, box.newStartLine - box.startLine);
+    if (box.newStartLine !== undefined && box.now.length === box.was.length) inner = shiftCardRange(inner, box.newStartLine - box.startLine);
     if (!changes.has(id)) return '<a ' + attrs + '>' + inner + '</a>';
     // A wire can open the same proof. Its arrow and label stay as drawn.
     if (!markPattern.test(inner) && !dotPattern.test(inner)) return anchor;
+    if (box.now && box.now.length < box.was.length) {
+      inner = inner.replace(/<span class="file">([^<]* · )(lines? \d+(?:–\d+)?<\/span>)/u,
+        '<span class="file saved-range">$1saved $2');
+    }
     const lost = missing.has(anchorNumber(attrs));
     return '<a ' + attrs + ' data-changed>' + inner.replace(markPattern, lost ? lostMark : changedMark)
       .replace(dotPattern, lost ? lostDot : markedDot) + '</a>';
@@ -174,7 +191,8 @@ function markStrip(html, changes, lost, newFiles, notice, guidance, arrows, unve
         boxLinks(changes, changes.length === 1 ? 'Changed box' : 'Changed boxes') + boxLinks(lost, 'File moved or gone');
       // A 0.2.0 file may use the old wording under the integrity seal.
       const corrected = /agreed with 1 card\.|The other 1 shows FILE FOUND ONLY/u.test(strip);
-      const wording = corrected ? ' data-singular-count' : '';
+      // Restore the exact original wording when checking a sealed marked drawing.
+      const wording = (corrected ? ' data-singular-count' : '') + (strip.includes('<p>' + allAgreed + '</p>') ? ' data-read-lines' : '');
       strip = strip.replace('<div class="check-strip">', '<div class="check-strip" data-before-count="' + originalChecked + '"' + wording + '>')
         .replace(/<b class="check-count [^"]+">[^<]*<\/b><p>[^<]*<\/p>/u, () => summary);
     }
@@ -224,7 +242,8 @@ export function markDrawing(html, changes, comparedDate, { moved = [], lost = []
     .replace('</head>', () => '<style id="comparison-colours">' + styles + '\n' + graphBadgeStyles(marked) + '</style></head>');
   const placements = [];
   const withBoardPen = addChangePen(result, differences, anchorNumber, placements);
-  return sealDrawing(addChangePenDetails(withBoardPen, differences, placements, guidance, panelPattern), true);
+  const detailed = addChangePenDetails(withBoardPen, differences, placements, guidance, panelPattern);
+  return sealDrawing(writeMarkedRowMasks(detailed, changes), true);
 }
 
 // The visible "was" rows are the saved evidence. Two small attributes preserve
@@ -248,6 +267,7 @@ export function originalDrawing(html) {
     before.set(Number(n), checked);
     const was = new Map();
     const restored = panel.replace(/<section class="what-changed">([\s\S]*?)<\/section>/u, (_, block) => {
+      if (panel.includes('<h3>The lines as they were</h3>')) return '';
       for (const row of block.matchAll(/<p class="file">Line (\d+)<\/p><pre[^>]*><span class="source-line"><span class="line-number">was<\/span><code>([^<]*)<\/code>/gu)) {
         was.set(Number(row[1]), row[2]);
       }
@@ -265,6 +285,8 @@ export function originalDrawing(html) {
     const shift = shifts.get(anchorNumber(attrs));
     if (shift) inner = shiftCardRange(inner, -shift);
     if (!attrs.endsWith(' data-changed')) return shift ? '<a ' + attrs + '>' + inner + '</a>' : anchor;
+    inner = inner.replace(/<span class="file saved-range">([^<]* · )saved (lines? \d+(?:–\d+)?<\/span>)/u,
+      '<span class="file">$1$2');
     const checked = before.get(anchorNumber(attrs));
     const dot = '<i role="img" aria-label="' + (checked ? 'Checked' : 'File found only') +
       '" class="board-dot ' + (checked ? 'checked' : 'found-only') + '"></i>';
@@ -277,7 +299,7 @@ export function originalDrawing(html) {
       .replace(/<p class="privacy-note">[^<]*<\/p>/u, '');
     const checked = Number(strip.match(/data-before-count="(\d+)"/u)[1]);
     const total = Number(strip.match(/ OF (\d+) STILL CHECKED</u)[1]);
-    return checkStrip({ checked, total, legacyWording: !strip.includes(' data-singular-count') });
+    return checkStrip({ checked, total, legacyWording: !strip.includes(' data-singular-count'), oldComplete: !strip.includes(' data-read-lines') });
   }).replace(/<section class="comparison-guidance">[\s\S]*?<\/section>/u, '')
     .replaceAll(legend, '').replace(/<span class="comparison-date">[^<]*<\/span>/u, '')
     .replace(/<style id="comparison-colours">[^<]*<\/style>/u, '');

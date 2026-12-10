@@ -64,6 +64,5 @@ export function functionExcerpt(full, original) {
     ...full, lines, endLine: full.startLine + lines.length - 1,
     hiddenLines: lines.some((line, index) => line !== original.lines[index]),
     functionLineCount: full.lines.length,
-    comparisonTail: full.lines.slice(excerptLines),
   }, full);
 }

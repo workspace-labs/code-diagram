@@ -3,8 +3,10 @@ import { collectExpressionLiterals, collectLookupDefaults } from './declared-key
 import { authorizationSchemeLength, collectEnvironmentAssignments, collectEnvironmentValues } from './environment-values.mjs';
 import { trackPrivateNames } from './key-names.mjs';
 import { maskShape, privateSpellings } from './mask-shape.mjs';
+import { queryValues } from './query-values.mjs';
 import { Refusal } from './refusal.mjs';
 import { quotedLiteral, settingContext, yamlBlock } from './setting-context.mjs';
+import { labelKey } from './word-origins.mjs';
 
 const marker = '[hidden]';
 const insideTextLength = 16;
@@ -23,6 +25,10 @@ function isCredentialName(name) {
 
 function isLong(value) {
   return value.length >= insideTextLength && [...value].length >= insideTextLength;
+}
+
+export function collectQueryValues(text, file, remember, unknown) {
+  return queryValues(text, file, isCredentialName, remember, unknown);
 }
 
 function looksLikeEnvironmentSecret(value) {
@@ -54,11 +60,12 @@ function plainSetting(text, keyStart, start, file) {
   return value.split(comment, 1)[0].trimEnd();
 }
 
-function collectNamedValues(text, remember, file, keyNames, evidence, onlyDeclared = false) {
+function collectNamedValues(text, remember, file, keyNames, evidence, onlyDeclared = false, queries) {
   const yaml = /\.ya?ml$/iu.test(file);
   const code = /\.(?:[cm]?[jt]sx?|py|json5?)$/iu.test(file);
   const dotenv = dotenvFile.test(file);
   const context = evidence && settingContext(text, file, evidence.value);
+  let quotes = context;
   if ((code || context) && keyNames.size) {
     const observeLookup = context && ((name, index) => {
       if (!context.isCode(index)) return false;
@@ -73,6 +80,8 @@ function collectNamedValues(text, remember, file, keyNames, evidence, onlyDeclar
     if (name === 'key' && isTagAttribute(text, match.index)) continue;
     evidence?.name(name);
     const declared = keyNames.has(name) || keyNames.has(name.split('.').at(-1));
+    // The query scanner owns this assignment, including where its value ends.
+    if (queries?.has(match.index)) continue;
     let start = match.index + match[0].length;
     if (!declared && (onlyDeclared || !isCredentialName(name))) {
       if (evidence) evidence.value(plainSetting(text, match.index, start, file));
@@ -85,6 +94,12 @@ function collectNamedValues(text, remember, file, keyNames, evidence, onlyDeclar
     }
     while (start < text.length && /\s/u.test(text[start])) start++;
     if (['"', "'", '`'].includes(text[start])) {
+      // The Keys page may name an otherwise ordinary setting. Its empty URL
+      // slot also ends at the closing quote.
+      if (code && /[?&]/u.test(text[match.index - 1] ?? '') && text[start - 1] === '=') {
+        quotes ??= settingContext(text, file);
+        if (quotes.endsString(start)) continue;
+      }
       const { value: literal } = quotedLiteral(text, start, yaml);
       const schemeLength = authorizationSchemeLength(name, literal);
       if (code && (declared || schemeLength)) {
@@ -154,6 +169,8 @@ export async function createRedactor(projectFolder, list) {
   }
   const keyNames = new Set([...earlyNames, ...pageKeyNames]);
   const literals = new Map();
+  const nonQueryLiterals = new Map();
+  const queryLiterals = new Set();
   // Values learned only because of privateNames are extra. They add masks but
   // never stand in for a broader rule the drawing without the list would use.
   let learningExtra = false;
@@ -167,31 +184,37 @@ export async function createRedactor(projectFolder, list) {
     }
   }
   const shapes = new Set();
-  let matchRules;
+  const rulesBySource = new Map();
   const observedFiles = new Set();
-  function remember(raw, prefix = 0) {
+  function remember(raw, prefix = 0, fromQuery = false) {
     if (raw.length <= prefix) return;
-    if (prefix) remember(raw.slice(prefix));
-    matchRules = undefined;
+    if (prefix) remember(raw.slice(prefix), 0, fromQuery);
+    rulesBySource.clear();
     // Learn both the spelling on disk and its unescaped form. Keep each line of a
     // multiline literal so a card starting in its middle still hides that line.
     const decoded = raw.replace(/\\(["'\\`])/gu, '$1');
     for (const value of [raw, decoded]) {
-      recordLiteral(value, prefix);
+      recordLiteral(value, prefix, fromQuery);
       let linePrefix = prefix;
       for (const line of value.split(/\r\n|\r|\n/u)) {
-        if (line !== value && line.length > linePrefix) recordLiteral(line, linePrefix);
+        if (line !== value && line.length > linePrefix) recordLiteral(line, linePrefix, fromQuery);
         linePrefix = 0;
       }
     }
   }
 
-  function recordLiteral(value, prefix) {
+  function recordLiteral(value, prefix, fromQuery) {
+    if (fromQuery) queryLiterals.add(value);
+    else keepRule(nonQueryLiterals, value, prefix);
+    keepRule(literals, value, prefix);
+  }
+
+  function keepRule(table, value, prefix) {
     // Match the original value at its original boundary. Reveal the scheme only
     // when the same text was never also learned as a standalone credential.
-    const previous = literals.get(value);
+    const previous = table.get(value);
     const extra = learningExtra && (!previous || previous.extra);
-    if (!previous || prefix < previous.prefix) literals.set(value, { anywhere: isLong(value), prefix, extra });
+    if (!previous || prefix < previous.prefix) table.set(value, { anywhere: isLong(value), prefix, extra });
     else if (previous.extra && !extra) previous.extra = false;
   }
 
@@ -199,19 +222,19 @@ export async function createRedactor(projectFolder, list) {
     for (const pattern of keyShapes) {
       for (const match of text.matchAll(pattern)) {
         shapes.add(match[0]);
-        matchRules = undefined;
+        rulesBySource.clear();
       }
     }
   }
 
-  function matchingValues() {
-    if (matchRules) return matchRules;
-    matchRules = new Map(literals);
+  function matchingValues(source = literals) {
+    if (rulesBySource.has(source)) return rulesBySource.get(source);
+    const matchRules = new Map(source);
     for (const shape of shapes) {
       // The assignment supplies the exact value. A shape matched in prose can
       // swallow a second copy of that value or ordinary text immediately after it.
       let knownPrefix = false;
-      for (const [value, rule] of literals) {
+      for (const [value, rule] of source) {
         if (rule.anywhere && !rule.extra && shape.startsWith(value)) {
           knownPrefix = true;
           break;
@@ -219,12 +242,14 @@ export async function createRedactor(projectFolder, list) {
       }
       if (!knownPrefix) matchRules.set(shape, { anywhere: isLong(shape), prefix: 0 });
     }
+    rulesBySource.set(source, matchRules);
     return matchRules;
   }
 
   // What a drawing without privateNames protects. The list may only add to it.
   function learnRecognized(text, file) {
-    collectNamedValues(text, remember, file, pageKeyNames);
+    const queries = collectQueryValues(text, file, value => remember(value, 0, true));
+    collectNamedValues(text, remember, file, pageKeyNames, undefined, false, queries);
     learnKeyShapes(text);
     for (const match of text.matchAll(/-----BEGIN [^-]*PRIVATE KEY-----([\s\S]*?)-----END [^-]*PRIVATE KEY-----/gu)) {
       remember(match[1]);
@@ -287,15 +312,18 @@ export async function createRedactor(projectFolder, list) {
   const maskRows = new Map();
   let previousRules;
   let relatedShapes;
+  let relatedSpellings;
   function shapesForHiddenText(raw) {
     const rules = matchingValues();
     if (previousRules !== rules) {
       previousRules = rules;
       relatedShapes = new Map();
+      relatedSpellings = new Set();
       for (const [value, { prefix }] of rules) {
         const spellings = privateSpellings(value.slice(prefix));
         const shapes = Array.from(spellings, maskShape);
         for (const spelling of spellings) {
+          if (spellings.size > 1) relatedSpellings.add(spelling);
           if (!relatedShapes.has(spelling)) relatedShapes.set(spelling, new Map());
           const group = relatedShapes.get(spelling);
           for (const shape of shapes) group.set(JSON.stringify(shape), shape);
@@ -304,11 +332,11 @@ export async function createRedactor(projectFolder, list) {
     }
     return relatedShapes.get(raw)?.values() ?? Array.from(privateSpellings(raw), maskShape);
   }
-  function hideText(text, declarationRange, positions, portable, onRange) {
+  function hideText(text, rules, declarationRange, positions, portable, onRange) {
     // Union the spans before replacing. A shorter value can overlap a longer
     // one, and searching the replacement itself could expose a length or loop.
     const spans = declarationRange ? [declarationRange] : [];
-    for (const [value, { anywhere, prefix }] of matchingValues()) {
+    for (const [value, { anywhere, prefix }] of rules) {
       for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) {
         const end = at + value.length;
         if (anywhere || isWholeValue(text, at, end)) spans.push([at + prefix, end]);
@@ -328,6 +356,12 @@ export async function createRedactor(projectFolder, list) {
         for (const shape of shapesForHiddenText(raw)) risks.set(JSON.stringify(shape), shape);
       }
       portable.risks = [...risks.values()];
+      // Only this spelling needs protecting when every rule covered exactly
+      // one identical interval and none supplied extra decoded or split forms.
+      const [first, last] = spans[0];
+      const literal = text.slice(first, last);
+      if (spans.every(([from, to]) => from === first && to === last) &&
+          !relatedSpellings.has(literal) && privateSpellings(literal).size === 1) portable.singleLiteral = true;
     }
     for (const [from, to] of spans) {
       if (from >= end) {
@@ -348,12 +382,42 @@ export async function createRedactor(projectFolder, list) {
   }
 
   function hide(text) {
-    return hideText(text);
+    return hideText(text, matchingValues());
+  }
+
+  // Two labels can have identical visible words when one contains a literal
+  // "[hidden]" and the other contains a replacement. A position is definitely
+  // tool-written only if every use of those public words agrees on it.
+  const labelMasks = new Map();
+  function hideLabel(text) {
+    const positions = [];
+    const safe = hideText(text, matchingValues(), undefined, positions);
+    if (safe.includes(marker)) {
+      const key = labelKey(safe);
+      const prior = labelMasks.get(key);
+      labelMasks.set(key, prior ? prior.filter(at => positions.includes(at)) : positions);
+    }
+    return safe;
+  }
+
+  // Rules independently learned from settings, key shapes or earlier masks
+  // still guard the entire published HTML, even if a URL uses the same value.
+  function containsNonQueryValue(text) {
+    return hideText(text, matchingValues(nonQueryLiterals)) !== text;
+  }
+
+  function containsQueryValue(text) {
+    for (const value of queryLiterals) {
+      for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) {
+        if (isLong(value) || isWholeValue(text, at, at + value.length)) return true;
+      }
+    }
+    return false;
   }
 
   // One source row masked as a panel would show it, without recording a mask.
   function redactLine(file, row, line) {
-    return hideText(line, environments.get(file)?.valueRanges[row - 1]);
+    return hideText(line, matchingValues(), environments.get(file)?.valueRanges[row - 1]);
   }
 
   function redactProof(original, localIdentity, hiddenWords = [], onRange) {
@@ -364,7 +428,7 @@ export async function createRedactor(projectFolder, list) {
       if (env && env.lines[row] !== line) throw new Refusal('1. An environment file changed during the drawing. Run the tool again.');
       const positions = [];
       const portable = localIdentity ? { spans: [] } : undefined;
-      const safe = hideText(line, env?.valueRanges[row], positions, portable,
+      const safe = hideText(line, matchingValues(), env?.valueRanges[row], positions, portable,
         onRange && ((first, last) => onRange(row, first, last)));
       if (positions.length) {
         if (!maskRows.has(file)) maskRows.set(file, new Map());
@@ -386,14 +450,14 @@ export async function createRedactor(projectFolder, list) {
     const cards = part.cards.map(card => {
       // A missing card and all first-page headings are fixed tool text.
       if (part.overview && card.status === 'missing') return card;
-      const title = part.overview ? card.title : hide(card.title);
-      const description = hide(card.description);
+      const title = part.overview ? card.title : hideLabel(card.title);
+      const description = hideLabel(card.description);
       const hiddenWords = title !== card.title || description !== card.description
         ? [card.title, card.description] : [];
       const safe = redactProof(card, localIdentity, hiddenWords);
       return Object.assign(safe, { title, description }, part.overview ? { status: card.status } : {});
     });
-    return { project: hide(project), part: { ...part, name: part.overview ? part.name : hide(part.name), cards } };
+    return { project: hideLabel(project), part: { ...part, name: part.overview ? part.name : hideLabel(part.name), cards } };
   }
 
   function unsafeDisplayPath(file) {
@@ -403,7 +467,9 @@ export async function createRedactor(projectFolder, list) {
     return keyShapes.some(shape => file.search(shape) !== -1);
   }
 
-  return { observe, observeSettings, remember, hide, redactLine, unsafeDisplayPath, redactPart, redactProof, maskRows,
+  return { observe, observeSettings, remember, hide, hideLabel, labelMasks, containsQueryValue, containsNonQueryValue,
+    get hasQueryValues() { return queryLiterals.size > 0; },
+    redactLine, unsafeDisplayPath, redactPart, redactProof, maskRows,
     validatePrivateNames: () => evidence?.validate(hide) };
 }
 

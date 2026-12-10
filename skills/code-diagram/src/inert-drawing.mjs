@@ -23,7 +23,7 @@ const attributes = new Set([
   'data-band', 'data-before', 'data-before-count', 'data-commit', 'data-date', 'data-dirty', 'data-end-line',
   'data-file', 'data-fingerprint', 'data-from', 'data-groups', 'data-kind', 'data-line-shift', 'data-pen-box',
   'data-pen-note', 'data-reason', 'data-ref', 'data-screen', 'data-short-commit', 'data-start-line', 'data-to',
-  'data-singular-count', 'data-changed', 'data-rechecked',
+  'data-singular-count', 'data-read-lines', 'data-changed', 'data-rechecked',
 ]);
 const toolComments = new Set(['previously-clear', 'previously-hidden']);
 const startTag = /<([A-Za-z][A-Za-z0-9]*)((?:\s+[^\s"'<>/=]+(?:="[^"]*")?)*)\s*(\/?)>/y;

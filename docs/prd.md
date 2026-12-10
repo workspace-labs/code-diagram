@@ -1,5 +1,5 @@
 # PRD: code-diagram
-> v10 · Approved 2026-12-09
+> v11 · Approved 2026-12-10
 
 ## What it is
 code-diagram is a public skill for AI agents. For a project that is already built, the agent reads the code and draws how the project works inside, as one scrolling HTML page: every part of the project on its own page, and the last page showing everything end to end. It also marks where the documents disagree with the code, and where something was built wrong, with the evidence and how to fix it.
@@ -55,11 +55,11 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 5. The agent hands the diagram to the owner and says what nobody checked.
 6. The owner scrolls it, clicks any card, and can ask for any part deeper.
 - Changed 2026-12-08: added for version 0.2.0, drawn in `docs/workflow/` ("After the change"):
-7. Later, when the owner has an old diagram, the agent compares every box with the lines it was drawn from. A diagram of another project, or one edited by hand, is not relied on, and the agent says why.
-8. When something changed, the changed boxes turn orange with the line as it was and as it is now. The rest is still drawn. Lines that only moved keep their mark, a lost file says so, and new files are counted.
+7. Later, when the owner has an old diagram, the agent compares every box with the lines it was drawn from. The agent reports a detected edit to the drawing or an inability to find its cited paths. A matching path alone cannot establish which project was drawn.
+8. When something changed, the changed boxes turn orange. The panel can show earlier words from its saved excerpt. The rest is still drawn. Lines that only moved keep their mark, a lost file says so, and new files are counted.
 9. The owner decides whether the changed boxes are checked again by a fresh agent.
 - Changed 2026-12-09: added for version 0.3.0, drawn in `docs/workflow/` ("After the change", 8 parts):
-10. Every changed box also gets a pen circle and a number. The tool writes one short note for each changed line on a page, in an empty place of the board, with a pen line to each of its boxes. The changed line is circled inside the box's panel, and a last page named Notes gathers every note. This happens before the owner is asked about a second check.
+10. Where the pen can identify the changed line, the box also gets a pen circle and a number. The tool writes one short note for each changed line on a page, in an empty place of the board, with a pen line to each of its boxes. The changed line is circled inside the box's panel, and a last page named Notes gathers every note. This happens before the owner is asked about a second check.
 
 ## Who decides
 - **Owner**: Mohammad, alone.
@@ -88,14 +88,14 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
   - Check: the clinic's diagram shows the date and the code version at the top. Ask for the Database part deeper; that part is drawn again down to its functions.
   - Changed 2026-12-08: the date and the version of the code → the date, the version of the code and the version of the skill that drew it, because a diagram drawn by an older skill could not be told apart.
   - Check: the diagram's date line names the code version and "code-diagram 0.2.0". Check a diagram drawn by 0.1.2 with the new skill: it says an older code-diagram drew this file. Opening a part deeper works as before.
-- **M9.** The owner can see which boxes changed since the diagram was drawn. Each changed box turns orange with the word CHANGED, and its panel shows the line as it was and as it is now. Every other box is still drawn and keeps its mark. No saved code version is needed. (works today)
+- **M9.** The owner can see which boxes changed since the diagram was drawn. Each changed box turns orange with the word CHANGED, and its panel can show the old and new line for a change within its saved excerpt. A change beyond a long function’s excerpt calls for a redraw. Every other box is still drawn and keeps its mark. No saved code version is needed. (works today)
   - Check: on a throwaway copy, change one line that a box reads, save no version, and check the old diagram: the agent names the boxes that read that line, a diagram is drawn, only those boxes are orange, one panel shows the old line and the new line, and the strip counts them. Do the same in a copy with no saved versions at all: the same orange boxes.
-- **M10.** Lines that only moved are not called changed, and a lost file does not stop the drawing. (works today)
-  - Check: add three lines above a drawn line: its box keeps Checked and its panel shows the new line numbers. Rename a file that boxes read: those boxes say FILE MOVED OR GONE, and every other box is drawn with its mark.
+- **M10.** Lines that only moved are not called changed, and a missing file is marked when other cited files can still be compared. (works today)
+  - Check: add three lines above a drawn line: its box keeps Checked and its panel shows the new line numbers. Rename one of two cited files: those boxes say FILE MOVED OR GONE, and every other box is drawn with its mark.
 - **M11.** The owner can see how many of the project's files are new since the drawing and on no page. (works today)
   - Check: add one new screen file to the copy and check the old diagram: the top strip says 1 file is new since the drawing and on no page, and names it.
-- **M12.** The agent does not rely on a diagram that was edited by hand after it was drawn, or on a diagram of another project, and says which it is. (works today)
-  - Check: rewrite one box's title by hand inside the diagram file: the check says the file was changed after it was drawn and names that box. Check the diagram against a different project's folder: it says this is a diagram of another project. Neither answer is "older than the code".
+- **M12.** The agent reports detected changes to a saved diagram and tells the owner what its cited paths establish in the chosen folder. (works today)
+  - Check: rewrite one box's title by hand inside the diagram file: the check says the file was changed after it was drawn and names that box. Rename every cited file in place. The check says it found none at their saved paths. Try an unrelated project that shares one cited path and check the report of matching and missing evidence. A copy with the original files still compares.
 - **M13.** After the changed boxes are shown, the owner decides whether they are checked again. (works today)
   - Check: after M9's check the agent asks "Do you want the changed boxes checked again?" and does nothing until the answer. On yes, a fresh agent reads only the changed boxes, and the ones it agrees with return to Checked. On no, the marked diagram stays as it is.
 - **M14.** Every mark comes with guidance in plain words: what it means and what to ask the agent. A marked diagram opens with a small "What to do now" box that says the same in two or three lines. (works today)
@@ -106,7 +106,7 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
   - Changed 2026-12-09: the board is compared with the unmarked diagram → with the same diagram as version 0.2.0 marks it, because the "changed" tag of 0.2.0 already makes a changed box a little taller (measured at 1650 px: Backend 786 → 816 px, API 712 → 748 px) and the pen must add nothing to that. Mohammad saw the three side by side and approved.
 - **M16.** The owner can follow a pen line from a note to each of its boxes. The line passes under the other boxes. With the mouse on the line, on its note or on its box, or with the keyboard on the note or the box, the whole line shows on top, a little stronger. Nothing moves.
   - Check: on the marked diagram, put the mouse on a line where it shows between two boxes: the whole line shows from the note to the box, and the other lines stay as they were. The same from the note and from the box, and with the Tab key. Take the mouse away: the line goes back under. Nothing on the page moves at any time, and there is no JavaScript in the file.
-- **M17.** The owner can see the exact line of code that changed. In a changed box's panel the line as it is now has a pen circle, and a note under it says what it read before and what it reads now, with the box's number.
+- **M17.** When the pen can locate a change, it points to the line. For a line within the saved excerpt, the note can show its old and current words. For unseen lines a new drawing keeps only fingerprints.
   - Check: press a changed box: the "now" line is circled and the note names the word that changed, before and now. Change a line that holds a made-up key: the note shows no letter of the key, before or now.
 - **M18.** The owner can read every note on one last page, named Notes: each changed line once, what it read before and now, and under it the numbered boxes that read it, each a link to its box. The page ends with what to do now.
   - Check: scroll to the last page of the marked diagram: it lists the changed line once with its boxes; press a number and the page jumps to that box. A diagram with no change has no Notes page. The word "teacher" is nowhere on any page.
@@ -121,7 +121,7 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 - It never draws a guess.
 - It never says a changed line is wrong. Orange means different from when it was drawn, nothing more.
 - The pen never moves or resizes a board, never covers a box's words, and never moves by itself.
-- It never sends the project's code anywhere. It reads on the owner's computer and writes four HTML files there.
+- The drawing tool reads the code and writes four HTML files on the owner's computer. The tool and the HTML files use no outside service. What the owner's agent sends to its provider depends on the owner's arrangement with that provider.
   - Changed 2026-12-09: makes a file on the owner's computer → writes four HTML files on the owner's computer, one for each look.
 
 ## Later
@@ -148,7 +148,7 @@ Today a project has its workflow, which shows how the work runs, but nothing sho
 - **Risk:** people may mistake the diagram for a security check.
 - **Risk:** people may read orange as "wrong". The key and the panel say it means changed since the drawing.
 - **Risk:** the check catches a careless edit of the diagram file, not a careful forgery: someone who also rewrites the hidden fingerprints is not caught.
-- **Risk:** the README's hero picture is larger than 1 MB (health check, 2026-12-08). Left as it is, his choice: it is not part of the installed skill.
+- On 2026-12-08 the earlier README picture measured over 1 MB. Mohammad kept it because it was outside the installed skill. On 2026-12-10 the JPEG linked from the README measured 677,723 bytes.
 - **Risk:** the note on the board and its pen line need a recent browser (tried in Chrome only). An older browser shows the note under the board, tied to its boxes by their numbers; nothing is lost but the line.
 - **Risk:** the tool may choose an empty place that reads badly on an unusual board. The note under the board is the fallback, and step by step each kind of board is looked at.
 - **Risk:** five print lines remain in `skills/code-diagram/src/draw.mjs` (health check, 2026-12-09). Left as they are, his choice: they are how the tool gives its answer.

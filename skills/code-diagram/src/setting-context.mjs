@@ -53,13 +53,13 @@ export function settingContext(text, file, observeValue) {
     let next;
     if (isQuote) {
       const literal = quotedLiteral(text, start, yaml);
-      strings.set(literal.content, { start, end: literal.end });
-      observeValue(literal.value);
+      strings.set(literal.content, { start, end: literal.end, next: literal.next });
+      observeValue?.(literal.value);
       next = literal.next;
     } else if (marker.startsWith(':')) {
       const block = yaml && yamlBlock(text, start, tokens.lastIndex - 1);
       if (!block) continue;
-      for (const line of block.lines) observeValue(line);
+      for (const line of block.lines) observeValue?.(line);
       // Keep the colon available to the assignment scanner.
       covered.fill(1, start + 1, block.end);
       tokens.lastIndex = block.end;
@@ -90,7 +90,9 @@ export function settingContext(text, file, observeValue) {
     return before >= 0 && '{[,'.includes(text[before]);
   }
   return {
+    strings,
     isCode: index => !covered[index],
+    endsString: index => covered[index] === 1 && covered[index + 1] !== 1,
     isAssignment,
   };
 }

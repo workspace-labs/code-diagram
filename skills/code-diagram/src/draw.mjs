@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { changedReaderInput, checkDiagram, markDiagram } from './compare-files.mjs';
@@ -33,11 +34,13 @@ async function draw(projectFolder, listFile, outputFile, resultFile) {
     throw new Refusal('The code version changed while the files were being read. Run the drawing tool again.');
   }
   const looks = diagramLooks(outputFile);
+  const drawingId = randomUUID();
   const files = await Promise.all(looks.map(async look => ({
-    filename: look.filename, html: await renderPage(model, version, agreed, look),
+    filename: look.filename, html: await renderPage(model, version, agreed, { ...look, drawingId }),
   })));
-  await saveLooks(path.dirname(outputFile), files);
-  return [stampSentence(version), ...files.map(file => file.filename)].join('\n');
+  await saveLooks(path.dirname(outputFile), files, projectFolder);
+  const warning = model.keyAvailable ? [] : ['The local comparison key is unavailable. Hidden letters in this drawing cannot be compared later.'];
+  return [stampSentence(version), ...warning, ...files.map(file => file.filename)].join('\n');
 }
 
 try {

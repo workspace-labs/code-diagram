@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { privateFingerprint } from './hidden-evidence.mjs';
 import { readSource } from './project-source.mjs';
 import { validPath } from './read-part.mjs';
 import { Refusal } from './refusal.mjs';
@@ -57,25 +58,67 @@ function fingerprint(relative) {
   return createHash('sha256').update(relative).digest('hex');
 }
 
-export async function inventoryFingerprints(folder, observeSettings) {
-  return (await codePaths(folder, observeSettings)).map(fingerprint).sort();
+// The public edges can locate a possible old name even after its private value
+// disappears from today's settings. Their lengths describe public text only.
+function edgeHash(file, prefix, suffix) {
+  return fingerprint(JSON.stringify([file.slice(0, prefix), file.slice(file.length - suffix)]));
 }
 
-export async function newFileReport(folder, fingerprints, redactor, hidePreviousValue, projectPaths) {
+export function inventoryFingerprints(paths, redactor, identity) {
+  const hashes = paths.map(file => {
+    const masked = redactor.hide(file);
+    if (file === masked && !redactor.unsafeDisplayPath(file)) return fingerprint(file);
+    const segments = masked.split('[hidden]');
+    // Some embedded secrets trigger the path guard but have no safe text mask.
+    // In that case, keep no public letters from this name at all.
+    const useEdges = segments.length > 1 && !redactor.unsafeDisplayPath(masked);
+    const prefix = useEdges ? segments[0].length : 0;
+    const suffix = useEdges ? segments.at(-1).length : 0;
+    return { privatePath: privateFingerprint(identity, 'inventory path', file),
+      prefix, suffix, edges: edgeHash(file, prefix, suffix) };
+  });
+  // Do not preserve the order of the raw names in the saved inventory.
+  const sortKey = entry => entry.privatePath ?? entry;
+  return hashes.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+}
+
+const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value);
+const length = value => Number.isSafeInteger(value) && value >= 0;
+const guarded = entry => entry && hex(entry.privatePath) && hex(entry.edges) && length(entry.prefix) && length(entry.suffix);
+const privateNamesUnknown = 'Hidden letters in file names could not be compared. Files whose names might already have been present are excluded from the new-file count.';
+
+export async function newFileReport(folder, fingerprints, redactor, hidePreviousValue, projectPaths, identity) {
   if (fingerprints === undefined) return [noInventory];
-  if (!Array.isArray(fingerprints) || !fingerprints.every(hash => typeof hash === 'string' && /^[a-f0-9]{64}$/u.test(hash))) {
+  if (!Array.isArray(fingerprints) || !fingerprints.every(entry => hex(entry) || guarded(entry))) {
     throw new Refusal('The saved file list could not be read. Draw the diagram again to count new files.');
   }
-  const baseline = new Set(fingerprints);
-  const newPaths = (projectPaths ?? await codePaths(folder)).filter(file => !baseline.has(fingerprint(file)));
-  if (!newPaths.length) return [];
+  const baseline = new Set(fingerprints.filter(hex));
+  const privatePaths = fingerprints.filter(guarded);
+  const privateDigests = new Set(privatePaths.map(entry => entry.privatePath));
+  const newPaths = [];
+  const withhold = new Set();
+  let unknown = false;
+  for (const file of projectPaths ?? await codePaths(folder)) {
+    if (baseline.has(fingerprint(file))) continue;
+    if (privatePaths.length && identity && privateDigests.has(privateFingerprint(identity, 'inventory path', file))) continue;
+    const maybePrivate = privatePaths.some(({ prefix, suffix, edges }) => file.length >= prefix + suffix &&
+      edgeHash(file, prefix, suffix) === edges);
+    if (maybePrivate && !identity) {
+      unknown = true;
+      continue;
+    }
+    if (maybePrivate) withhold.add(file);
+    newPaths.push(file);
+  }
+  if (!newPaths.length) return unknown ? [privateNamesUnknown] : [];
   const count = newPaths.length;
   const message = [count + (count === 1 ? ' file is' : ' files are') + ' new since the drawing and on no page.'];
   for (const file of newPaths.slice(0, nameLimit)) {
-    const hidden = !validPath(file) || redactor.unsafeDisplayPath(file) || redactor.hide(file) !== file ||
+    const hidden = withhold.has(file) || !validPath(file) || redactor.unsafeDisplayPath(file) || redactor.hide(file) !== file ||
       hidePreviousValue?.(file);
     message.push(hidden ? '[name hidden]' : file);
   }
   if (count > nameLimit) message.push('And ' + (count - nameLimit) + ' more.');
+  if (unknown) message.push(privateNamesUnknown);
   return message;
 }

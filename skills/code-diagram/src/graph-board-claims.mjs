@@ -1,3 +1,4 @@
+import { appendDescription } from './word-origins.mjs';
 import { Refusal } from './refusal.mjs';
 
 // Cardinality is a separate, reviewable statement. Its ordered endpoints and
@@ -9,7 +10,8 @@ export function bindGraphClaims(pages) {
   const names=new Map(sheets.map(s=>[s.id,s.name]));
   function attach(link,from,to) {
     if(from.includes('[hidden]') || to.includes('[hidden]')) throw new Refusal('1. Give the linked sheets names that can be shown in full.');
-    o.extra[link.extraIndex].description+=' Link ends: '+from+' ('+link.fromMark+') and '+to+' ('+link.toMark+').';
+    appendDescription(o.extra[link.extraIndex], [' Link ends: ', ' (', ') and ', ' (', ').'],
+      from, link.fromMark, to, link.toMark);
   }
   for (const m of o.marks) {
     const link=links[m.index];

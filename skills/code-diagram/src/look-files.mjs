@@ -1,4 +1,4 @@
-import { link, lstat, mkdtemp, open, rm, unlink, writeFile } from 'node:fs/promises';
+import { link, lstat, mkdtemp, open, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Refusal } from './refusal.mjs';
 
@@ -56,10 +56,25 @@ async function publish(staged, target, html, published) {
   }
 }
 
-export async function saveLooks(folder, files) {
+// Resolve the directory we will actually write to. Compare ancestor identities
+// too: a case-insensitive volume can resolve several spellings to one folder.
+async function outsideFolder(folder, project) {
+  const [destination, source] = await Promise.all([realpath(folder), realpath(project)]);
+  const projectStat = await stat(source, { bigint: true });
+  for (let dir = destination; ; dir = path.dirname(dir)) {
+    const info = await stat(dir, { bigint: true });
+    if (dir === source || (info.ino !== 0n && info.ino === projectStat.ino && info.dev === projectStat.dev)) {
+      throw new Refusal('1. Choose a save folder outside the project. The four diagrams would be written inside it.');
+    }
+    if (dir === path.dirname(dir)) return destination;
+  }
+}
+
+export async function saveLooks(folder, files, project) {
   let stage;
   const published = [];
   try {
+    folder = await outsideFolder(folder, project);
     stage = await mkdtemp(path.join(folder, '.code-diagram-'));
     for (const { filename, html } of files) {
       await writeFile(path.join(stage, filename), html, { flag: 'wx' });
@@ -77,6 +92,7 @@ export async function saveLooks(folder, files) {
       }
       if (current && identity.dev === current.dev && identity.ino === current.ino) await unlink(target);
     }
+    if (error instanceof Refusal) throw error;
     if (error.code === 'EEXIST') throw new Refusal('A file already exists at an output location. Choose a new filename.');
     throw new Refusal('The four diagrams could not be saved. Check the output folder, its permissions and free space.');
   } finally {

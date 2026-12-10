@@ -1,9 +1,11 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { inspectArrowLines } from './arrow-evidence.mjs';
+import { forgetTailWords } from './function-tail.mjs';
 import { acceptedBaseline } from './rechecked-drawing.mjs';
 import { agreementMap } from './card-checks.mjs';
 import { compareDrawing, sameEvidence } from './comparison.mjs';
-import { assertDrawingIntact, hasReleasedMark, resealLook } from './drawing-integrity.mjs';
+import { assertDrawingIntact, hasReleasedMark, resealLook, sealDrawing } from './drawing-integrity.mjs';
 import { diagramLooks, saveLooks } from './look-files.mjs';
 import { anyExists, linkTargets, lookSets, nameDarkLook, savedDarkName } from './look-set.mjs';
 import { markDrawing, originalDrawing, stripNotes } from './marked-drawing.mjs';
@@ -33,6 +35,19 @@ function verifyFourthName(fourth, looks, complete) {
   const renamed = diagramLooks(recorded)[3].filename !== looks[3].filename;
   if (complete && renamed && !fourth.includes('<style id="comparison-colours">')) return;
   throw new Refusal('The saved Dark Clean name and the links beside it disagree. Choose the original Dark Clean file.');
+}
+
+// Earlier releases did not assign a set ID. Their owner-visible drawing text
+// is common across appearances, even when fonts, SVG paths and layout differ.
+function drawingWords(html) {
+  return html.slice(html.indexOf('<body>'), html.indexOf('<template id="source-comparison">'))
+    .replace(/<nav class="look-links"[\s\S]*?<\/nav>/u, '')
+    .replace(/<style>[\s\S]*?<\/style>/gu, '')
+    .replace(/<[^>]*>/gu, ' ').replace(/\s+/gu, ' ').trim();
+}
+
+function sameDrawing(left, right) {
+  return sameEvidence(left, right) && drawingWords(left) === drawingWords(right);
 }
 
 // The four looks are one drawing. A check reads the chosen file, whichever look
@@ -67,7 +82,7 @@ async function verifySet(raw, { looks, index }, folder, unknownDark = false) {
     }
     if (i === 3) fourth = html;
     if (!html.includes(look.links) ||
-        !sameEvidence(original, originalDrawing(html)) ||
+        !sameDrawing(original, originalDrawing(html)) ||
         !sameEvidence(raw, html) || stripNotes(raw) !== stripNotes(html)) {
       throw new Refusal('The look beside it, ' + look.filename + ', is not the same drawing. Keep the four looks of one drawing together.');
     }
@@ -130,8 +145,8 @@ export async function checkDiagram(project, file) {
   assertDrawingIntact(raw);
   const unchecked = await assertSiblingsIntact(file, raw);
   const original = originalDrawing(raw);
-  const comparison = await compareDrawing(project, original);
-  if (comparison.refused) throw new Refusal(comparison.message);
+  const comparison = await compareDrawing(project, original, { markedHtml: raw === original ? undefined : raw });
+  if (comparison.legacy || comparison.refused) throw new Refusal(comparison.message);
   return unchecked ? comparison.message + '\n' + unchecked : comparison.message;
 }
 
@@ -158,15 +173,25 @@ async function readComparison(project, input, forReader, reports) {
     marked.push(raw);
   }
   const source = originals[0];
+  const comparison = await compareDrawing(project, source, { forReader,
+    markedHtml: source === marked[0] ? undefined : marked[0] });
+  function checkQueryWords() {
+    for (const [index, html] of originals.entries()) {
+      comparison.assertSafeForOutput?.(html, { queryOnly: true, marked: marked[index] });
+    }
+  }
   if (forReader) {
-    if (source === marked[0]) throw new Refusal('Choose the marked Dark Clean diagram to check its changed boxes.');
+    if (source === marked[0]) {
+      checkQueryWords();
+      throw new Refusal('Choose the marked Dark Clean diagram to check its changed boxes.');
+    }
     for (const [, n, body] of marked[0].matchAll(/<aside class="panel" id="panel-(\d+)"[^>]*>([\s\S]*?)<\/aside>/gu)) {
       if (reports?.has(Number(n)) && body.includes('>FILE MOVED OR GONE</span>')) {
+        checkQueryWords();
         throw new Refusal('The file for box ' + n + ' moved or is gone. Draw the diagram again for that box.');
       }
     }
   }
-  const comparison = await compareDrawing(project, source, { forReader });
   if (comparison.legacy || comparison.refused) throw new Refusal(comparison.message);
   if (comparison.ambiguousKeys) {
     throw new Refusal('code-diagram 0.4.0 drew this diagram with privateNames and saved them together with the Keys page names, so a new copy might not hide what it hid. To mark it, draw a fresh diagram.');
@@ -174,11 +199,11 @@ async function readComparison(project, input, forReader, reports) {
   if (missingSibling) throw missingSibling;
   for (const [index, look] of before.entries()) {
     const html = originals[index];
-    if (!html.includes(look.links) || (index && (!sameEvidence(source, html) ||
+    if (!html.includes(look.links) || (index && (!sameDrawing(source, html) ||
         (forReader && !sameEvidence(marked[0], marked[index]))))) {
       throw new Refusal('Choose the original Dark Clean file and keep its three matching looks beside it.');
     }
-    comparison.assertSafeForOutput(html);
+    comparison.assertSafeForOutput(html, { marked: marked[index] });
   }
   verifyFourthName(marked[3], before, true);
   if (forReader) {
@@ -196,9 +221,10 @@ async function readComparison(project, input, forReader, reports) {
 export async function changedReaderInput(project, input) {
   const { comparison } = await readComparison(project, input, true);
   // A function that may have grown or shrunk is drawn again, never read from its old window.
-  const boxes = comparison.changes.filter(box => !box.endMoved).map(box => ({
+  const boxes = comparison.changes.filter(box => !box.endMoved && !box.readingNeedsKey && box.now.length).map(box => ({
     card: box.number, page: box.page, ...(box.place && { place: box.place }),
     title: box.title, description: box.description, file: box.file,
+    ...(box.estimated && { locationNote: 'This is a possible new location. Check that these lines support this card before agreeing.' }),
     startLine: box.newStartLine, endLine: box.newStartLine + box.now.length - 1, lines: box.now, fingerprint: box.fingerprint,
   }));
   return JSON.stringify(boxes, null, 2);
@@ -207,7 +233,19 @@ export async function changedReaderInput(project, input) {
 export async function markDiagram(project, input, output, agreements) {
   const applying = agreements !== undefined;
   const reports = applying ? agreementMap(agreements) : undefined;
-  const { before, originals, marked, comparison, date } = await readComparison(project, input, applying, reports);
+  let { before, originals, marked, comparison, date } = await readComparison(project, input, applying, reports);
+  const olderTail = comparison.legacyExcerpts?.size > 0;
+  if (olderTail) {
+    originals = originals.map(html => forgetTailWords(html, comparison.legacyExcerpts));
+    comparison = await compareDrawing(project, originals[0], { forReader: applying });
+  }
+  let addedArrowPanel = false;
+  originals = originals.map(html => {
+    const inspected = inspectArrowLines(html);
+    if (inspected === html) return html;
+    addedArrowPanel = true;
+    return sealDrawing(inspected);
+  });
   const after = diagramLooks(output);
   const accepted = new Map();
   if (applying) {
@@ -215,8 +253,10 @@ export async function markDiagram(project, input, output, agreements) {
     for (const [n, fingerprint] of reports) {
       const box = changed.get(n);
       if (!box) throw new Refusal('Box ' + n + ' is not marked CHANGED. Only changed boxes can be checked again.');
+      if (box.readingNeedsKey) throw new Refusal('Restore the comparison key or draw again before requesting a new reading for box ' + n + '.');
+      if (!box.now.length) throw new Refusal('The file for box ' + n + ' is empty. Draw this box again when it has lines to read.');
       if (box.endMoved) throw new Refusal('Box ' + n + ' shows a whole function that may have grown or shrunk. Draw its deeper page again; it cannot be checked again from its old lines.');
-      if (fingerprint !== box.fingerprint) throw new Refusal('The agreement for box ' + n + ' does not match its current words, file or lines. Have the current box checked again.');
+      if (fingerprint !== box.fingerprint && fingerprint !== box.previousFingerprint) throw new Refusal('The agreement for box ' + n + ' does not match its current words, file or lines. Have the current box checked again.');
       accepted.set(n, box);
     }
   }
@@ -224,7 +264,7 @@ export async function markDiagram(project, input, output, agreements) {
   const files = before.map((look, index) => {
     const destination = after[index];
     let html;
-    if (applying && !accepted.size) {
+    if (applying && !accepted.size && !olderTail && !addedArrowPanel) {
       html = marked[index];
     } else {
       const baseline = accepted.size ? acceptedBaseline(originals[index], accepted) : originals[index];
@@ -237,7 +277,7 @@ export async function markDiagram(project, input, output, agreements) {
     }
     return { filename: destination.filename, html };
   });
-  await saveLooks(path.dirname(output), files);
+  await saveLooks(path.dirname(output), files, project);
   const message = applying ? (accepted.size + (accepted.size === 1 ? ' box' : ' boxes') +
     ' returned to CHECKED. ' + remaining.length + (remaining.length === 1 ? ' box remains' : ' boxes remain') +
     ' CHANGED.') : comparison.message;

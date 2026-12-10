@@ -22,6 +22,52 @@ export function controls(paths) {
   ).join('')+'</div>';
 }
 
+// Read the entrances to a shared step before its outcomes, keeping the
+// declared order of sibling steps and reading a question's yes before its no.
+function orderedSteps(graph) {
+  const incoming = new Map(graph.nodes.map(({ id }) => [id, 0]));
+  const outgoing = new Map(graph.nodes.map(({ id }) => [id, []]));
+  for (const edge of graph.edges) {
+    incoming.set(edge.to, incoming.get(edge.to) + 1);
+    outgoing.get(edge.from).push(edge);
+  }
+  for (const edges of outgoing.values()) edges.sort((a, b) => Number(a.kind === 'no') - Number(b.kind === 'no'));
+  const ready = graph.nodes.map(node => node.id).filter(id => !incoming.get(id));
+  const steps = [];
+  for (const id of ready) {
+    const edges = outgoing.get(id);
+    steps.push(...edges);
+    outgoing.delete(id);
+    for (const { to } of edges) {
+      incoming.set(to, incoming.get(to) - 1);
+      if (!incoming.get(to)) ready.push(to);
+    }
+  }
+  // Paths can revisit the same screen across journeys; include that cycle once.
+  return steps.concat(...outgoing.values());
+}
+
+// One reading order for both drawings. Refer to the existing panel headings:
+// they already carry the same public titles as the boxes.
+export function branchList(graph, original) {
+  const { board } = graph;
+  const relations = { opens: 'opens screen', go: 'goes to', yes: 'If yes, go to', no: 'If no, stop at',
+    write: 'writes to', 'yes-write': 'If yes, write to' };
+  const branches = [
+    ...(board?.entries ?? []).map(edge => ({ ...edge, kind: 'opens' })),
+    ...(board?.starts ?? []).map(edge => ({ ...edge, kind: 'go' })),
+    ...orderedSteps(graph),
+  ];
+  const heading = ref => 'name-' + original(ref).number;
+  const items = branches.map(({ from, kind, to }) => {
+    const relation = board?.saved.includes(to) ? (kind === 'yes' ? 'yes-write' : 'write') : kind;
+    return `<li><span role="img" aria-labelledby="${heading(from)} end-relation-${relation} ${heading(to)}"></span></li>`;
+  });
+  const labels = Object.entries(relations).map(([kind, words]) =>
+    `<span class="end-relation" id="end-relation-${kind}">${words}</span>`);
+  return labels.join('') + '<ul class="end-branches" role="list" aria-label="Connections">' + items.join('') + '</ul>';
+}
+
 // Leave a short gap in the lower wire and a visible hump on the upper one.
 // Drawing the gaps into the paths also preserves them when a path is faded.
 function wirePath(wire, underneath) {

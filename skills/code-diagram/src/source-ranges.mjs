@@ -37,9 +37,12 @@ export function locateRange({ lines, occurrences }, was, startLine, { canMove = 
   }
   if (candidates.size === 1) {
     const [at] = candidates;
-    if (fits(at)) return { start: at, exact: false };
+    if (fits(at) || (!fits(old) && at >= 0 && at < lines.length)) return { start: at, exact: false };
   }
-  return fits(old) ? { start: old, exact: false } : undefined;
+  // Compare only real rows. If the old start is beyond EOF, the last
+  // possible window is an estimate for a reader, never proof of a move.
+  const start = old < lines.length ? old : Math.max(0, lines.length - was.length);
+  return { start, exact: false };
 }
 
 // Drawing and accepting a second reading count the same unmasked source.
