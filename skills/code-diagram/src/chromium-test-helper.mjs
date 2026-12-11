@@ -5,6 +5,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 // Chromium's debugging pipe uses NUL-terminated JSON in each direction. No
 // server, debugging port or browser automation package is needed.
 export async function chromiumPage(browserBin, profileDir, { manyFragments = false } = {}) {
+  const env = { ...process.env };
+  if (process.platform === 'win32' && env.CODE_DIAGRAM_TEST_ORIGINAL_USERPROFILE) {
+    env.USERPROFILE = env.CODE_DIAGRAM_TEST_ORIGINAL_USERPROFILE;
+  }
   const child = spawn(browserBin, [
     // The panel audit follows hundreds of in-file links in one second. Chrome
     // rate-limits those navigations at normal settings.
@@ -13,7 +17,7 @@ export async function chromiumPage(browserBin, profileDir, { manyFragments = fal
     '--disable-component-update', '--disable-extensions', '--disable-sync', '--use-mock-keychain',
     '--no-first-run', '--no-default-browser-check', '--host-resolver-rules=MAP * ~NOTFOUND',
     '--user-data-dir=' + profileDir, 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  ], { env, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   let diagnostics = '';
   child.stderr.setEncoding('utf8').on('data', chunk => { diagnostics = (diagnostics + chunk).slice(-1500); });
   const pending = new Map();

@@ -50,7 +50,9 @@ function guardHome(home) {
     if (name?.toLowerCase() === '.code-diagram') changed = true;
     if (name) lastNamedEvent = parentStamp();
   }, () => { lastNamedEvent = null; });
-  if (isDirectory()) observe(folder, () => { changed = true; });
+  // Watching a removed folder can spin on Windows. The parent watcher and
+  // metadata comparison still detect changes there.
+  if (process.platform !== 'win32' && isDirectory()) observe(folder, () => { changed = true; });
 
   return {
     parentChanged: () => parentStamp() !== initialParent,
@@ -68,6 +70,11 @@ function guardHome(home) {
 const homes = new Set([homedir(), process.env.HOME, process.env.USERPROFILE].filter(Boolean).map(home => path.resolve(home)));
 const guards = [...homes].map(guardHome);
 const temporary = mkdtempSync(path.join(tmpdir(), 'code-diagram-suite-'));
+// Chrome needs the original Windows profile to recognise its separate test data.
+// Only the browser helper restores it; cases and Node children keep the test home.
+if (process.platform === 'win32' && process.env.USERPROFILE) {
+  process.env.CODE_DIAGRAM_TEST_ORIGINAL_USERPROFILE ??= process.env.USERPROFILE;
+}
 process.env.HOME = process.env.USERPROFILE = temporary;
 
 // A final create followed by a removal leaves only the parent directory timestamp.

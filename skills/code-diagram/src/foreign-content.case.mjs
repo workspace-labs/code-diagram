@@ -137,6 +137,7 @@ test('F06: a drawing sealed before 0.5.0 refuses foreign content and keeps openi
 });
 
 test('R1-02: a set drawn under a filename with a colon is the tool\'s own and checks and marks', async t => {
+  if (process.platform === 'win32') return t.skip('Windows does not allow a colon in a filename.');
   const f = await fixture(t);
   const input = await f.drawSet('colon');
   const named = path.join(path.dirname(input), 'Orders: March.html');
@@ -163,6 +164,7 @@ test('R1-05: checking one look also catches an edited look beside it and an edit
 });
 
 test('R1-02 round 3: a set drawn under a filename with a backslash is the tool\'s own and checks and marks', async t => {
+  if (process.platform === 'win32') return t.skip('Windows treats a backslash as a folder separator.');
   const f = await fixture(t);
   const input = await f.drawSet('backslash');
   const named = path.join(path.dirname(input), 'New\\March.html');

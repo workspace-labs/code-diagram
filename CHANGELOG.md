@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Windows tests no longer hang when a test deletes the caller's key-storage folder. The checks still detect creation, removal, rewrites and a folder created and immediately removed.
+- Two filename tests skip on Windows with a reason because colons and backslashes cannot be ordinary filename characters there. They still run on macOS and Linux.
+- Chrome tests restore the original Windows user profile only for the browser process. Test code keeps its temporary home, and Chrome uses a separate temporary data folder.
+- Rollback tests extract release archives with a relative filename so Git's GNU tar works on Windows as well as macOS and Linux.
+
 ## 0.6.0 — 2026-12-10
 
 - New drawings replace the old hidden-letter fingerprints with fingerprints protected by a random key kept in `~/.code-diagram/` on the owner’s computer. Back up that folder to preserve comparisons in the original project folder. On another computer or after loss of the key, the check identifies hidden letters it could not compare. A drawing made when the key cannot be stored uses a temporary key and keeps its visible-code comparisons. Earlier drawings keep their existing comparison rules.

@@ -297,7 +297,8 @@ async function releasedCli(t, root) {
   const archive = path.join(root, 'release.tar');
   const pack = git('archive', '--format=tar', '--output=' + archive, 'v0.5.0', 'skills/code-diagram');
   assert.equal(pack.status, 0, pack.stderr);
-  const unpack = spawnSync('tar', ['-xf', archive, '-C', root], { encoding: 'utf8' });
+  // GNU tar treats a Windows drive-letter archive path as a remote host.
+  const unpack = spawnSync('tar', ['-xf', 'release.tar'], { cwd: root, encoding: 'utf8' });
   assert.equal(unpack.status, 0, unpack.stderr);
   return path.join(root, 'skills', 'code-diagram', 'src', 'draw.mjs');
 }
