@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 — 2026-12-11
 
 - Windows tests no longer hang when a test deletes the caller's key-storage folder. The checks still detect creation, removal, rewrites and a folder created and immediately removed.
 - Two filename tests skip on Windows with a reason because colons and backslashes cannot be ordinary filename characters there. They still run on macOS and Linux.
