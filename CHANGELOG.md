@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 — 2026-12-14
+
+- In Dark Clean and Light Clean, the orange circle for a changed function on a deeper page stretched across the top of the diagram. The circle and its number now stay on the function’s own box. A diagram already marked by 0.6.1 shows the fix after it is marked again.
+
 ## 0.6.1 — 2026-12-11
 
 - Windows tests no longer hang when a test deletes the caller's key-storage folder. The checks still detect creation, removal, rewrites and a folder created and immediately removed.

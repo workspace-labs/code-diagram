@@ -1,4 +1,7 @@
 .change-pen-mark,.change-pen-note { color:var(--color-changed); font-family:'Patrick Hand',cursive; }
+/* Anchor the pen when marking even an older Clean drawing. Keep the words above the ink. */
+:root:not(.by-hand) .shape-box[data-changed] { position:relative; }
+:root:not(.by-hand) .shape-box[data-changed] > :not(.change-pen-mark) { z-index:1; }
 .change-pen-mark { position:absolute; inset:0; pointer-events:none; }
 .change-pen-circle {
   position:absolute; inset:-11px -13px; width:calc(100% + 26px); height:calc(100% + 22px);
